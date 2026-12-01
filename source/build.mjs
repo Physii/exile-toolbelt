@@ -17,3 +17,5 @@ for (const [font, weights] of [['alegreya-sans', [400, 500, 700]], ['alegreya', 
   for (const weight of weights) fs.copyFileSync(`${from}/files/${font}-latin-${weight}-normal.woff2`, `dist/fonts/${font}-${weight}.woff2`);
   fs.copyFileSync(`${from}/LICENSE`, `dist/fonts/${font}-LICENSE.txt`);
 }
+
+fs.copyFileSync('../LICENSE', 'dist/LICENSE.txt');

@@ -66,6 +66,13 @@ tabs opens their folders, so you can back them up.
   [Alegreya Sans](https://github.com/huertatipografica/Alegreya-Sans) fonts are by Huerta Tipográfica (SIL Open Font
   License).
 
-The code, and how to build it, is in [`source`](source).
+## Licence and code
+
+Toolbelt's own code is under the [MIT licence](LICENSE). You can use, change and share it if you keep the copyright and
+licence notice. **This doesn't cover Path of Exile's game text and data, which belong to Grinding Gear Games, or the
+other projects and fonts listed in the credits.** Those keep their own licences and terms.
+
+The code, and how to build it, is in [`source`](source). Found a problem? Please
+[open an issue](https://github.com/Physii/exile-toolbelt/issues).
 
 This product isn't affiliated with or endorsed by Grinding Gear Games in any way.

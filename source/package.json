@@ -1,6 +1,6 @@
 {
   "name": "exile-toolbelt",
-  "version": "0.9.3",
+  "version": "0.9.4",
   "private": true,
   "type": "module",
   "scripts": {
@@ -34,6 +34,11 @@
   "main": "dist/main.cjs",
   "description": "Free all-in-one Path of Exile 1 overlay",
   "author": "Physii",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Physii/exile-toolbelt.git"
+  },
   "build": {
     "appId": "gg.physii.exile-toolbelt",
     "productName": "Exile Toolbelt",

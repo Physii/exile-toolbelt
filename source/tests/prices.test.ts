@@ -35,7 +35,7 @@ test('a list is kept until poe.ninja\'s copy expires, then only downloaded if it
   const [first, same] = await Promise.all([loadList('/leagues'), loadList('/leagues')]);
   assert.equal(first, same);
   assert.equal(first.time, Date.now() - 20 * MINUTE);
-  assert.match(asked[0].headers['User-Agent'], /^ExileToolbelt/);
+  assert.equal(asked[0].headers['User-Agent'], 'ExileToolbelt/1.0 (contact: https://github.com/Physii/exile-toolbelt)');
   mock.timers.tick(10 * MINUTE - 1);
   await loadList('/leagues');
   assert.equal(asked.length, 1);

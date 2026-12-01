@@ -34,8 +34,8 @@ Run every command below in this folder.
   directly. **poe.ninja says desktop apps should use their own backend** and that it blocks apps that overuse these
   lists. Toolbelt goes direct, so keep the limits: use its expiry times (never under 5 minutes), only re-download
   lists that changed, download one at a time, load at most 8 item lists per price check, and stop for at least 5 minutes
-  if it refuses a request. It also asks for a contact: set `CONTACT` in `src/shared/config.ts` to something public
-  before sharing Toolbelt. It says not to use its API to directly replicate its site. Its builds API is off-limits, so
+  if it refuses a request. It also asks for a contact: `CONTACT` in `src/shared/config.ts` is Toolbelt's GitHub
+  page. **If you share your own version, change it to your own public contact.** It says not to use its API to directly replicate its site. Its builds API is off-limits, so
   builds open on its site.
 - Uses no code or art from other overlay apps. `static/trade-data.json` (stat ids, base types and gem variants) is
   adapted from [Awakened PoE Trade](https://github.com/SnosMe/awakened-poe-trade) under its MIT licence, which ships
