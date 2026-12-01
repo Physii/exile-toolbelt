@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' https://web.poecdn.com">
+  <title>Exile Toolbelt</title>
+  <link rel="stylesheet" href="app.css">
+</head>
+<body>
+  <div id="panel" hidden>
+    <header>
+      <nav role="tablist" aria-label="Tools">
+        <button role="tab" data-tab="market">Market</button>
+        <button role="tab" data-tab="check">Price check</button>
+        <button role="tab" data-tab="tools">Tools</button>
+        <button role="tab" data-tab="regex">Regex</button>
+        <button role="tab" data-tab="notes">Notes</button>
+        <button role="tab" data-tab="settings">Settings</button>
+      </nav>
+      <div class="status"><span id="divine"></span><span id="league"></span></div>
+      <button id="hide" class="plain" aria-label="Hide the panel" title="Hide (Esc)" data-icon="close"></button>
+    </header>
+    <main>
+      <section id="market">
+        <aside id="categories" aria-label="Price categories"></aside>
+        <div class="col">
+          <div class="bar">
+            <input id="search" type="search" placeholder="Search this list" aria-label="Search this list">
+            <label><input id="low" type="checkbox"> Show thinly traded</label>
+            <div class="switch">
+              <button id="view-table" aria-pressed="true">Table</button>
+              <button id="view-heat" aria-pressed="false">Heatmap</button>
+            </div>
+          </div>
+          <p id="market-note" class="note" role="status"></p>
+          <div id="market-out" class="scroll"></div>
+        </div>
+      </section>
+      <section id="check">
+        <div class="pad split">
+          <form id="check-form">
+            <label for="check-text">Item text</label>
+            <textarea id="check-text" spellcheck="false" placeholder="Hover an item in game, press Ctrl+C, then paste it here."></textarea>
+            <button class="primary">Check price</button>
+            <p class="note" id="check-hint"></p>
+          </form>
+          <div id="check-out"></div>
+        </div>
+      </section>
+      <section id="tools">
+        <div class="col">
+          <div class="bar tool-row" id="tool-list"></div>
+          <div class="bar tool-row" id="page-list" hidden></div>
+          <div class="bar">
+            <button id="tool-back" class="plain" aria-label="Back" title="Back" data-icon="back"></button>
+            <button id="tool-forward" class="plain" aria-label="Forward" title="Forward" data-icon="forward"></button>
+            <button id="tool-reload" class="plain" aria-label="Reload" title="Reload" data-icon="reload"></button>
+            <button id="tool-home" class="plain" title="Go to this tool's first page">Start page</button>
+            <span id="tool-title" class="note"></span>
+            <button id="tool-add">Add tool</button>
+            <button id="tool-external">Open in my browser</button>
+          </div>
+          <form class="bar" id="tool-form" hidden>
+            <label>Name <input id="tool-name" required maxlength="28"></label>
+            <label class="grow">Address <input id="tool-url" required placeholder="example.com" spellcheck="false"></label>
+            <button class="primary">Save tool</button>
+          </form>
+          <p id="tools-note" class="note" role="status"></p>
+          <div id="tool-slot"><p class="empty"></p></div>
+        </div>
+      </section>
+      <section id="regex">
+        <aside class="side" aria-label="Folders and saved searches">
+          <input id="regex-search" type="search" placeholder="Find a saved search" aria-label="Find a saved search">
+          <div class="side-buttons"><button id="regex-new">New search</button><button id="regex-folder">New folder</button></div>
+          <div id="regex-tree" class="file-tree"></div>
+          <button id="regex-files" class="plain" title="Open the saved searches folder in File Explorer">Show files</button>
+        </aside>
+        <div class="col">
+          <div class="bar file-head" id="regex-head" hidden>
+            <input id="regex-name" aria-label="Name" maxlength="80" spellcheck="false">
+            <label>In <select id="regex-place"></select></label>
+            <button id="regex-delete">Delete</button>
+          </div>
+          <div id="regex-builder" hidden>
+            <div id="regex-results" aria-live="polite"></div>
+            <div id="regex-body">
+              <p><strong id="regex-target"></strong> <span id="regex-note" class="note"></span></p>
+              <div id="regex-filters"></div>
+              <label class="regex-extra">Add your own search text <input id="regex-extra" spellcheck="false"></label>
+              <details>
+                <summary>Try it on an item</summary>
+                <textarea id="regex-try" spellcheck="false" aria-label="Item text" placeholder="Hover an item in game, press Ctrl+Alt+C, then paste it here."></textarea>
+                <p id="regex-try-answer" class="note" role="status"></p>
+              </details>
+              <div id="regex-pool">
+                <div class="regex-tools">
+                  <input id="regex-find" type="search" placeholder="Find something to want or avoid" aria-label="Find something to want or avoid">
+                  <select id="regex-show" aria-label="What to show"><option value="all">Show all</option><option value="picked">Show picked</option></select>
+                  <label id="regex-need-row">Needs <select id="regex-need"><option value="any">any of the wants</option><option value="all">all of the wants</option></select></label>
+                  <button id="regex-clear">Clear picks</button>
+                </div>
+                <div class="regex-tools" id="regex-price-row" hidden>
+                  <label>Worth at least <input id="regex-worth" class="limit" inputmode="decimal" value="10"> chaos</label>
+                  <button id="regex-worth-pick">Want only these</button>
+                  <span class="note">Average prices from poe.ninja</span>
+                </div>
+                <div id="regex-options"></div>
+              </div>
+            </div>
+          </div>
+          <div id="regex-empty" hidden>
+            <h2 id="regex-saved-head">Saved searches</h2>
+            <ul id="regex-saved"></ul>
+            <h2>New search</h2>
+            <p class="note">What are you looking for?</p>
+            <div id="regex-targets"></div>
+          </div>
+          <p id="regex-status" class="note" role="status"></p>
+        </div>
+      </section>
+      <section id="notes">
+        <aside class="side" aria-label="Folders and notes">
+          <input id="note-search" type="search" placeholder="Search notes" aria-label="Search notes">
+          <div class="side-buttons"><button id="note-new">New note</button><button id="note-folder">New folder</button></div>
+          <div id="note-tree" class="file-tree"></div>
+          <button id="note-files" class="plain" title="Open the notes folder in File Explorer">Show files</button>
+        </aside>
+        <div class="col">
+          <div class="bar file-head" id="note-head" hidden>
+            <input id="note-name" aria-label="Name" maxlength="80" spellcheck="false">
+            <label>In <select id="note-place"></select></label>
+            <button id="note-delete">Delete</button>
+          </div>
+          <textarea id="note-text" aria-label="Note" placeholder="Write anything here. It saves as you type." hidden></textarea>
+          <div id="note-empty" class="empty"><p id="note-count"></p><button id="note-new-here" class="primary">New note</button></div>
+          <p id="note-status" class="note" role="status"></p>
+        </div>
+      </section>
+      <section id="settings"><form class="pad scroll" id="settings-form">
+        <h2>General</h2>
+        <label class="field">League (leave blank for the current one) <input id="set-league" list="leagues" spellcheck="false"></label>
+        <datalist id="leagues"></datalist>
+        <label class="field">Opacity (lower is more see-through) <input id="set-opacity" type="range" min="40" max="100" step="2"></label>
+        <h2>Hotkeys</h2>
+        <label class="field">Show or hide the panel <input id="set-panel" spellcheck="false"></label>
+        <label class="field">Price check the item under the cursor <input id="set-check" spellcheck="false"></label>
+        <label class="field">Look up the item under the cursor on the wiki <input id="set-wiki" spellcheck="false"></label>
+        <p class="note">Close Awakened PoE Trade if it uses the same hotkeys. The two item hotkeys only work in PoE, and each press copies the item under your cursor. They can be F1 to F24, or Ctrl or Alt with a letter (not C) or number. The panel hotkey works in every app. Leave a hotkey blank to turn it off.</p>
+        <button class="primary">Save settings</button>
+        <p id="settings-note" class="note" role="status"></p>
+        <h2>About</h2>
+        <p class="note">Average prices from poe.ninja. Live listings use the trade site's web API, without signing in. GGG doesn't support apps using it and its rules don't officially allow it, so use it at your own risk. Trade stat data adapted from Awakened PoE Trade (MIT licence). Search builder data from RePoE and Awakened PoE Trade. Game text belongs to Grinding Gear Games. Ads blocked with Ghostery's ad blocker (MPL-2.0). Alegreya fonts by Huerta Tipográfica (SIL Open Font License). This product isn't affiliated with or endorsed by Grinding Gear Games in any way.</p>
+      </form></section>
+    </main>
+    <div id="tip" hidden></div>
+  </div>
+  <div id="popup" hidden></div>
+  <script src="app.js"></script>
+</body>
+</html>

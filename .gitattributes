@@ -1,0 +1,4 @@
+# The same line endings on every PC, and no changes to files that aren't text
+* text=auto eol=lf
+*.exe binary
+*.png binary

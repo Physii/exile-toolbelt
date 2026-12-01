@@ -1,0 +1,106 @@
+// The only code that deals with the PoE window. It reads the title of the focused window and, when an item
+// hotkey is pressed, sends one copy (Ctrl+Alt+C). It also reads where the window is, and whether the mouse or Esc
+// was pressed so the price panel can close. It never opens the game's process, memory or files.
+import koffi from 'koffi';
+
+const user32 = koffi.load('user32.dll');
+const GetForegroundWindow = user32.func('intptr_t __stdcall GetForegroundWindow()');
+const GetWindowTextW = user32.func('int __stdcall GetWindowTextW(intptr_t hwnd, void *text, int max)');
+const GetClassNameW = user32.func('int __stdcall GetClassNameW(intptr_t hwnd, void *text, int max)');
+const SetForegroundWindow = user32.func('bool __stdcall SetForegroundWindow(intptr_t hwnd)');
+const GetClientRect = user32.func('bool __stdcall GetClientRect(intptr_t hwnd, void *rect)');
+const ClientToScreen = user32.func('bool __stdcall ClientToScreen(intptr_t hwnd, void *point)');
+const GetAsyncKeyState = user32.func('short __stdcall GetAsyncKeyState(int key)');
+const GetClipboardSequenceNumber = user32.func('uint32_t __stdcall GetClipboardSequenceNumber()');
+const SendInput = user32.func('uint32_t __stdcall SendInput(uint32_t count, void *inputs, int size)');
+
+const [VK_SHIFT, VK_CONTROL, VK_ALT, VK_LWIN, VK_RWIN, VK_C] = [0x10, 0x11, 0x12, 0x5b, 0x5c, 0x43];
+const [VK_LBUTTON, VK_RBUTTON, VK_ESCAPE] = [0x01, 0x02, 0x1b];
+const INPUT_SIZE = 40; // sizeof(INPUT) on 64-bit Windows
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+function readText(fn: (hwnd: unknown, buffer: Buffer, max: number) => number, hwnd: unknown): string {
+  const buffer = Buffer.alloc(512);
+  const length = fn(hwnd, buffer, 256);
+  return buffer.toString('utf16le', 0, length * 2);
+}
+
+let game: unknown; // the last PoE window that had focus
+
+/** True when PoE 1 is the focused window. The title has to match exactly, so PoE 2 doesn't count. */
+export function isGameFocused(): boolean {
+  const hwnd = GetForegroundWindow();
+  const focused = !!hwnd && readText(GetClassNameW, hwnd) === 'POEWindowClass' && readText(GetWindowTextW, hwnd) === 'Path of Exile';
+  if (focused) game = hwnd;
+  return focused;
+}
+
+/** Gives focus back to PoE after using the price panel. */
+export async function focusGame(): Promise<boolean> {
+  if (isGameFocused()) return true;
+  if (!game) return false;
+  SetForegroundWindow(game);
+  for (let i = 0; i < 20 && !isGameFocused(); i++) await sleep(15);
+  return isGameFocused();
+}
+
+/** Where PoE is on screen, in physical pixels. */
+export function gameBounds(): { x: number; y: number; width: number; height: number } | undefined {
+  const rect = Buffer.alloc(16);
+  const point = Buffer.alloc(8);
+  if (!game || !GetClientRect(game, rect) || !ClientToScreen(game, point)) return undefined;
+  const [width, height] = [rect.readInt32LE(8), rect.readInt32LE(12)];
+  return width && height ? { x: point.readInt32LE(0), y: point.readInt32LE(4), width, height } : undefined;
+}
+
+/** Whether a mouse button or Esc was pressed since the last call. */
+export function pressedSinceLastCall(): { click: boolean; escape: boolean } {
+  const [left, right, escape] = [VK_LBUTTON, VK_RBUTTON, VK_ESCAPE].map((vk) => GetAsyncKeyState(vk) !== 0);
+  return { click: left || right, escape };
+}
+
+export const isKeyDown = (vk: number): boolean => GetAsyncKeyState(vk) < 0;
+
+function sendCopy(): boolean {
+  // With Alt, PoE includes each mod's tier and roll range.
+  // If Ctrl or Alt is already held for the hotkey, leave it alone so it isn't released early.
+  const held = { ctrl: isKeyDown(VK_CONTROL), alt: isKeyDown(VK_ALT) };
+  const keys: [vk: number, scan: number, up: boolean][] = [[VK_C, 0x2e, false], [VK_C, 0x2e, true]];
+  for (const [isHeld, vk, scan] of [[held.alt, VK_ALT, 0x38], [held.ctrl, VK_CONTROL, 0x1d]] as const) {
+    if (isHeld) continue;
+    keys.unshift([vk, scan, false]);
+    keys.push([vk, scan, true]);
+  }
+  const buffer = Buffer.alloc(INPUT_SIZE * keys.length);
+  keys.forEach(([vk, scan, up], i) => {
+    const at = i * INPUT_SIZE;
+    buffer.writeUInt32LE(1, at); // INPUT_KEYBOARD
+    buffer.writeUInt16LE(vk, at + 8);
+    buffer.writeUInt16LE(scan, at + 10);
+    buffer.writeUInt32LE(up ? 2 : 0, at + 12); // KEYEVENTF_KEYUP
+  });
+  return SendInput(keys.length, buffer, INPUT_SIZE) === keys.length;
+}
+
+/**
+ * Sends one copy to PoE. Resolves to true only once the clipboard has changed, so an older copy can't be
+ * mistaken for the item under the cursor. It watches Windows' change counter, not the clipboard's contents.
+ */
+export async function copyHoveredItem(): Promise<boolean> {
+  if (!isGameFocused() || [VK_SHIFT, VK_LWIN, VK_RWIN].some(isKeyDown)) return false;
+  const before = GetClipboardSequenceNumber();
+  if (!sendCopy()) return false;
+  const deadline = Date.now() + 600;
+  while (Date.now() < deadline) {
+    await sleep(15);
+    let current = GetClipboardSequenceNumber();
+    if (current === before) continue;
+    // One copy can change the counter several times, so wait for it to settle.
+    for (let last = before; current !== last; current = GetClipboardSequenceNumber()) {
+      last = current;
+      await sleep(25);
+    }
+    return true;
+  }
+  return false;
+}

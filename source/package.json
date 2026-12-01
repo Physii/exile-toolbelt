@@ -1,0 +1,72 @@
+{
+  "name": "exile-toolbelt",
+  "version": "0.9.3",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "start": "npm run build && electron .",
+    "typecheck": "tsc --noEmit",
+    "test": "node --experimental-strip-types --test tests/*.test.ts",
+    "smoke": "npm run build && node tests/smoke.mjs",
+    "dist": "npm run typecheck && npm test && npm run build && electron-builder --win nsis --publish never && node tools/place-installer.mjs",
+    "smoke:exe": "node tests/smoke.mjs \"release/win-unpacked/Exile Toolbelt.exe\"",
+    "update-regex-data": "node --experimental-strip-types tools/update-regex-data.mjs",
+    "update-data": "node tools/update-trade-data.mjs",
+    "panel": "node --check tests/price-panel.mjs && npm run build && esbuild src/shared/search.ts --bundle --format=esm --outfile=dist/test-search.mjs --log-level=warning && electron tests/price-panel.mjs",
+    "trade-live": "node --check tests/trade-live.mjs && npm run build && esbuild src/shared/search.ts --bundle --format=esm --outfile=dist/test-search.mjs --log-level=warning && esbuild src/main/trade-api.ts --bundle --platform=node --format=esm --external:electron --outfile=dist/test-trade.mjs --log-level=warning && electron tests/trade-live.mjs",
+    "shots": "node --check tests/panel-shots.mjs && npm run build && electron tests/panel-shots.mjs",
+    "background": "npm run build && node tests/background.mjs",
+    "background:exe": "node tests/background.mjs \"release/win-unpacked/Exile Toolbelt.exe\"",
+    "hotkeys": "npm run build && node tests/hotkeys.mjs",
+    "hotkeys:exe": "node tests/hotkeys.mjs \"release/win-unpacked/Exile Toolbelt.exe\""
+  },
+  "devDependencies": {
+    "@fontsource/alegreya": "^5.3.0",
+    "@fontsource/alegreya-sans": "^5.3.0",
+    "@types/node": "^26.6.11",
+    "electron": "^45.5.0",
+    "electron-builder": "^26.18.0",
+    "esbuild": "^0.28.2",
+    "typescript": "^7.0.2"
+  },
+  "productName": "Exile Toolbelt",
+  "main": "dist/main.cjs",
+  "description": "Free all-in-one Path of Exile 1 overlay",
+  "author": "Physii",
+  "build": {
+    "appId": "gg.physii.exile-toolbelt",
+    "productName": "Exile Toolbelt",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**",
+      "!dist/**/*.map",
+      "!dist/test-*",
+      "!**/node_modules/**/*.map",
+      "package.json"
+    ],
+    "compression": "maximum",
+    "electronLanguages": ["en-US"],
+    "win": {
+      "target": "nsis",
+      "icon": "static/icon.png"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "runAfterFinish": true,
+      "deleteAppDataOnUninstall": false,
+      "differentialPackage": false,
+      "artifactName": "Exile-Toolbelt-Setup.${ext}"
+    },
+    "npmRebuild": false
+  },
+  "dependencies": {
+    "@ghostery/adblocker-electron": "^2.20.3",
+    "koffi": "^3.3.8"
+  }
+}
