@@ -91,10 +91,11 @@ export function categoriesFor(item: Item, categories: Category[]): string[] {
     const first = /Map/.test(c) ? 'UniqueMap'
       : /Pieces/.test(c) ? 'UniqueJewel'
       : /Flask/.test(c) ? 'UniqueFlask'
+      : /Tincture/.test(c) ? 'UniqueTincture'
         : /Jewel/.test(c) ? 'UniqueJewel'
           : /Amulet|Ring|Belt/.test(c) ? 'UniqueAccessory'
             : /Helmet|Body Armour|Glove|Boot|Shield|Quiver/.test(c) ? 'UniqueArmour' : 'UniqueWeapon';
-    return pick([first, 'UniqueArmour', 'UniqueWeapon', 'UniqueAccessory', 'UniqueJewel', 'UniqueFlask', 'UniqueMap']);
+    return pick([first, 'UniqueArmour', 'UniqueWeapon', 'UniqueAccessory', 'UniqueJewel', 'UniqueFlask', 'UniqueMap', 'UniqueTincture', 'UniqueRelic']);
   }
   if (!isStackable(item) && !/Map Fragment|Misc Map|Delve|Omen|Incubator|Tattoo|Corpse|Wombgift/.test(item.itemClass)) return [];
   const hinted = CLASS_HINTS.find(([re]) => re.test(item.itemClass))?.[1] ?? ['Currency', 'Essence', 'Oil', 'Fossil'];

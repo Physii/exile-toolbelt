@@ -154,6 +154,15 @@ test('corpses and Wombgifts check their own price lists first', () => {
   assert.equal(categoriesFor(item('Item Class: Wombgifts', 'Rarity: Normal', 'Provisioning Wombgift'), lists)[0], 'Wombgift');
 });
 
+test('unique tinctures are priced from the tincture list', () => {
+  // They used to fall through to weapons and find nothing, identified or not.
+  const lists: Category[] = ['UniqueWeapon', 'UniqueTincture', 'UniqueRelic'].map((type): Category => ({ type, label: '', group: '', source: 'stash' }));
+  const tincture = item('Item Class: Tinctures', 'Rarity: Unique', 'Ashbark Tincture', '--------', 'Item Level: 84', '--------', 'Unidentified');
+  assert.deepEqual(categoriesFor(tincture, lists), ['UniqueTincture', 'UniqueWeapon', 'UniqueRelic']);
+  const rows = [{ name: 'Wildfire Phloem', chaos: 3, detail: 'Ashbark Tincture' }];
+  assert.deepEqual(matchRows(tincture, rows).exact.map((r) => r.name), ['Wildfire Phloem']);
+});
+
 // Copied text from a real listing
 const vulture = item('Item Class: Stackable Currency', 'Rarity: Rare', 'Assaultcrawl', 'Vivid Vulture', '--------',
   'Genus: Vultures', 'Group: Avians', 'Family: The Sands', '--------', 'Item Level: 83', '--------', 'Crimson Flock',
