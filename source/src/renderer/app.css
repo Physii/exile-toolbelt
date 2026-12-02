@@ -191,6 +191,9 @@ svg { vertical-align: middle; }
 .card ul { margin: 8px 0 0; padding: 0; list-style: none; }
 .card li { display: flex; justify-content: space-between; gap: 12px; padding: 2px 0; }
 .card li span:last-child { white-space: nowrap; }
+.card li .pick { display: flex; flex: 1; justify-content: space-between; gap: 12px; margin: 0 -8px; padding: 2px 8px; background: none; font-weight: 400; text-align: left; }
+.card li .pick:hover:not(:disabled) { background: var(--hover); }
+.card li .pick[aria-pressed=true] { background: var(--accent-soft); color: var(--accent); }
 .actions { display: flex; gap: 8px; margin-top: 14px; }
 
 #popup { height: 100%; overflow: auto; padding: 12px 16px 14px; border: 1px solid var(--raised); }

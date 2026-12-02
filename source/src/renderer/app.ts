@@ -19,8 +19,12 @@ async function save(patch: SettingsPatch) {
 
 // ---- Price check card, shared by the Price check tab and the in-game price panel ----
 
-function checkCard(r: CheckResult, onClose?: () => void): HTMLElement {
+/** For an unidentified unique: which of the uniques it could be to search for. */
+interface UniquePick { chosen?: string; choose: (name?: string) => void }
+
+function checkCard(r: CheckResult, onClose?: () => void, pick?: UniquePick): HTMLElement {
   const item = r.item;
+  const isUnknownUnique = !!item && item.rarity === 'Unique' && !item.identified;
   const rarity = item ? `r-${item.rarity.toLowerCase().replace('divination card', 'currency')}` : '';
   const best = r.exact[0];
   const facts = item && [
@@ -50,13 +54,23 @@ function checkCard(r: CheckResult, onClose?: () => void): HTMLElement {
     if (best.lowConfidence) card.append(el('p', { class: 'note' }, 'Few of these are for sale, so check the price on the trade site.'));
   } else if (r.other.length) {
     card.append(el('p', {}, item?.viscera ? 'Average price of parts with each stat:'
-      : item && !item.identified ? 'Uniques on this base:' : 'No price for this exact version. These are the closest:'));
+      : isUnknownUnique ? (pick ? 'Uniques on this base. Pick one to search for it:' : 'Uniques on this base:')
+        : 'No price for this exact version. These are the closest:'));
   }
 
   const variants = [...(r.exact.length > 1 ? r.exact : []), ...r.other].slice(0, 6);
   if (variants.length) {
-    card.append(el('ul', {}, ...variants.map((v) => el('li', {},
-      el('span', {}, (item && !item.identified ? v.name : v.detail) || v.name), el('span', {}, priceText(v.chaos, r.divineInChaos))))));
+    const label = (v: Row) => (isUnknownUnique ? v.name : v.detail) || v.name;
+    card.append(el('ul', {}, ...variants.map((v) => {
+      const parts = [el('span', {}, label(v)), el('span', {}, priceText(v.chaos, r.divineInChaos))];
+      if (!isUnknownUnique || !pick || r.exact.length) return el('li', {}, ...parts);
+      // Pressing the chosen one again goes back to searching for unidentified ones.
+      const chosen = pick.chosen === v.name;
+      return el('li', {}, el('button', {
+        class: 'pick', attrs: { 'aria-pressed': String(chosen), title: chosen ? 'Search unidentified ones again' : `Search for ${v.name}` },
+        onclick: () => pick.choose(chosen ? undefined : v.name),
+      }, ...parts));
+    })));
   }
   if (r.message) card.append(el('p', {}, r.message));
 
@@ -306,9 +320,21 @@ function searchForm(form: SearchForm, check: () => CheckResult, fit: () => void)
     if (link) void api.lookUp(link);
   };
 
+  const unidentified = preset;
   render();
   return {
     slot, body,
+    /** Searches for one unique an unidentified item could be, by name, or for unidentified ones again. */
+    searchUnique: (name?: string) => {
+      if (!unidentified) return;
+      clear();
+      preset = name
+        ? { ...unidentified, title: name, filters: unidentified.filters.filter((f) => f.path?.[1] !== 'identified') }
+        : unidentified;
+      showExtra = false;
+      render();
+      void search();
+    },
     /** Call this when the league may have arrived. */
     update: () => { if (waiting) void search(); },
     /** Call this when another item replaces this one. */
@@ -330,6 +356,7 @@ function setupPopup() {
   let id: number | undefined;
   let latest: CheckResult;
   let form: ReturnType<typeof searchForm> | undefined;
+  let chosen: string | undefined;
   void api.getSettings().then((s) => { settings = s.settings; });
 
   /** Fits the window to its content, or makes it as tall as the game once there are listings. */
@@ -356,17 +383,27 @@ function setupPopup() {
     if (latest) fit();
   });
 
+  const showHead = () => {
+    const choose = (name?: string) => {
+      chosen = name;
+      showHead();
+      form?.searchUnique(name);
+    };
+    head.replaceChildren(checkCard(latest, () => void api.hide(), form && { chosen, choose }));
+  };
+
   api.onCheck((r) => {
     latest = r;
-    head.replaceChildren(checkCard(r, () => void api.hide()));
     // The price arrives after the filters. Don't reset any the user has already changed.
     if (r.id === undefined || r.id !== id) {
       id = r.id;
+      chosen = undefined;
       form?.stop();
       form = undefined;
       form = r.search && searchForm(r.search, () => latest, () => { if (form) fit(); });
       popup.replaceChildren(head, ...(form?.parts ?? []));
     }
+    showHead();
     fit();
     form?.update();
   });

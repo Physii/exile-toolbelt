@@ -216,6 +216,40 @@ async function main() {
   assert.equal((await calls('search')).length, count + 1);
   console.log('ok: searching before the league is known waits for it, then searches once');
 
+  // An unidentified Vaal Aspect could be any of four uniques. Picking one searches for it by name.
+  const aspectText = ['Item Class: Pieces', 'Rarity: Unique', 'Vaal Aspect', '--------', 'Item Level: 85', '--------', 'Unidentified',
+    '--------', 'This item will transform when correctly arranged with other items.'].join('\r\n');
+  const aspect = { itemClass: 'Pieces', rarity: 'Unique', name: 'Vaal Aspect', baseType: 'Vaal Aspect', itemLevel: 85, links: 0, quality: 0,
+    stack: 1, corrupted: false, identified: false };
+  const four = [['Cooperation', 1549], ['Ambition', 516], ['Curiosity', 66.8], ['Beauty', 50]]
+    .map(([name, chaos]) => ({ name, chaos, divine: chaos / 174, detail: 'Vaal Aspect' }));
+  const aspectSearch = build(aspectText);
+  await send({ id: 5, item: aspect, search: aspectSearch, league: 'Covens', exact: [], other: four, divineInChaos: 174, ...links,
+    message: 'It\'s unidentified, so it could be any of these 4.' });
+  const picks = () => run(`[...document.querySelectorAll('.card .pick')].map((b) => b.firstChild.textContent + ':' + b.getAttribute('aria-pressed'))`);
+  assert.deepEqual(await picks(), ['Cooperation:false', 'Ambition:false', 'Curiosity:false', 'Beauty:false']);
+  const searches = (await calls('search')).length;
+  await run(`document.querySelector('.card .pick').click()`);
+  await sleep(100);
+  assert.equal((await calls('search')).length, searches + 1);
+  const named = await lastQuery();
+  assert.equal(named.name, 'Cooperation');
+  assert.equal(named.type, 'Vaal Aspect');
+  assert.equal(named.filters.misc_filters?.filters.identified, undefined);
+  assert.equal(await run(`document.querySelector('.chips .target').textContent`), 'Cooperation');
+  assert.deepEqual(await picks(), ['Cooperation:true', 'Ambition:false', 'Curiosity:false', 'Beauty:false']);
+  await run(`fake.answer({ id: 'a', total: 55, more: false, listings: [{ price: '8 divine', detail: '85', corrupted: false, listed: new Date().toISOString(), seller: 'Instant', count: 1 }] })`);
+  // The price card can arrive again, and the choice stays.
+  await send({ id: 5, item: aspect, search: aspectSearch, league: 'Covens', exact: [], other: four, divineInChaos: 174, ...links });
+  assert.deepEqual(await picks(), ['Cooperation:true', 'Ambition:false', 'Curiosity:false', 'Beauty:false']);
+  await shot('panel-aspect');
+  await run(`document.querySelector('.card .pick[aria-pressed=true]').click()`);
+  await sleep(100);
+  const back = await lastQuery();
+  assert.deepEqual([back.name, back.filters.misc_filters.filters.identified], [undefined, { option: 'false' }]);
+  assert.equal((await picks())[0], 'Cooperation:false');
+  console.log('ok: an unidentified Vaal Aspect lists the four uniques, and picking one searches for it by name');
+
   assert.deepEqual(problems, []);
   console.log('Price panel test passed');
 }
