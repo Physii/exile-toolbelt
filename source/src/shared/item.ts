@@ -172,6 +172,9 @@ export function matchRows(item: Item, rows: Row[]): { exact: Row[]; other: Row[]
 
 export const TRADE = 'https://www.pathofexile.com/trade';
 
+/** Bases the trade site only finds with a discriminator. Every ordinary map has been plain "Map" since Covens. */
+export const TYPE_VARIANTS: Record<string, string> = { Map: 'map' };
+
 /** Official trade site with the item filled in. The site runs the search itself. */
 export function tradeUrl(item: Item, league: string): string {
   const lg = encodeURIComponent(league);
@@ -184,8 +187,10 @@ export function tradeUrl(item: Item, league: string): string {
 
   const misc: Record<string, unknown> = {};
   const filters: Record<string, unknown> = {};
+  const base = item.baseType.replace(/ \(Tier \d+\)$/, '');
+  const type = Object.hasOwn(TYPE_VARIANTS, base) ? { option: base, discriminator: TYPE_VARIANTS[base] } : base;
   const query: Record<string, unknown> = {
-    status: { option: 'any' }, type: item.baseType, stats: [{ type: 'and', filters: [] }], filters,
+    status: { option: 'any' }, type, stats: [{ type: 'and', filters: [] }], filters,
   };
   if (item.rarity === 'Unique' && item.identified) query.name = item.name.replace(/^Foulborn /, '');
   if (item.rarity === 'Gem') {

@@ -1,5 +1,5 @@
 // Turns an item into trade search filters, and the chosen filters into a search.
-import { isStackable, parseItem, TRADE } from './item.ts';
+import { isStackable, parseItem, TRADE, TYPE_VARIANTS } from './item.ts';
 import { ARMOUR, modReader, WEAPON, type Mod, type TradeData } from './mods.ts';
 import type { Filter, Item, ListingStatus, SearchForm, SearchPreset } from './types.ts';
 
@@ -226,6 +226,7 @@ export function searchBuilder(data: TradeData) {
     const isMap = category === 'Map';
     const isCluster = category === 'Cluster Jewel';
     const isUnique = item.rarity === 'Unique';
+    const ofBase = { type: base, ...(Object.hasOwn(TYPE_VARIANTS, base) && { variant: TYPE_VARIANTS[base] }) };
     const lines = text.replace(/\r/g, '').split('\n').map((l) => l.trim());
 
     // Each preset gets its own copies, so a change in one doesn't affect the other.
@@ -259,7 +260,7 @@ export function searchBuilder(data: TradeData) {
       return {
         presets: [{
           name: 'Unique', title: item.identified ? item.name.replace(/^Foulborn /, '') : undefined,
-          type: base, rarity: 'unique',
+          ...ofBase, rarity: 'unique',
           filters: [...about({}), ...filters, ...props.map((f) => ({ ...f, extra: true }))].sort(extrasLast),
         }],
         unknown,
@@ -273,7 +274,7 @@ export function searchBuilder(data: TradeData) {
     const categoryId = category && !BASE_MATTERS.includes(category) ? CATEGORY_IDS[category] : undefined;
     const similar: SearchPreset = {
       name: 'Similar items', rarity: 'nonunique',
-      ...(categoryId ? { category: categoryId, categoryName: category } : { type: base }),
+      ...(categoryId ? { category: categoryId, categoryName: category } : ofBase),
       // On maps, what drops matters more than the mods.
       filters: [...about({ itemLevel: isCluster }), ...(isMap ? [...props, ...rows.map((r) => r.filter)] : [...rows.map((r) => r.filter), ...props]), ...sums]
         .sort(extrasLast),
@@ -284,7 +285,7 @@ export function searchBuilder(data: TradeData) {
       ids: mod.type === 'fractured' ? mod.stat.ids.fractured : filter.ids,
     }));
     const crafting: SearchPreset = {
-      name: 'Base item', type: base, rarity: 'nonunique',
+      name: 'Base item', ...ofBase, rarity: 'nonunique',
       filters: [...about({ itemLevel: true, influence: true }), ...kept, ...(isMap ? props.map((f) => ({ ...f, on: false })) : [])],
     };
     const hasMods = item.identified && found.some((m) => m.type === 'explicit' || m.type === 'crafted' || m.type === 'fractured');

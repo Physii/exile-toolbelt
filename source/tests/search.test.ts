@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { modReader, type TradeData } from '../src/shared/mods.ts';
 import { searchBuilder, searchUrl } from '../src/shared/search.ts';
+import { parseItem, tradeUrl } from '../src/shared/item.ts';
 import type { SearchPreset } from '../src/shared/types.ts';
 
 const data = JSON.parse(fs.readFileSync('static/trade-data.json', 'utf8')) as TradeData;
@@ -254,4 +255,18 @@ test('maps can be searched by what they drop', () => {
     { id: 'pseudo.pseudo_map_more_scarab_drops', value: { min: 95 } }, { id: 'pseudo.pseudo_map_more_map_drops', value: { min: 70 } }]);
   // The base item search shows them too, unticked.
   assert.ok(base.filters.some((f) => f.label === 'Atlas Drops: 78%' && !f.on));
+});
+
+test('plain maps are searched as the trade site calls them', () => {
+  // Since Covens, ordinary maps are all one base, which the trade site only finds with its discriminator.
+  const map = build(text('Item Class: Maps', 'Rarity: Rare', 'Warped Liturgy', 'Map (Tier 16)', '--------',
+    'Atlas Drops: +93% (augmented)', 'More Currency: +47% (augmented)', '--------', 'Item Level: 85', '--------',
+    '30% increased Monster Damage', '--------', 'Travel to a Map of this tier or lower by using this in a personal Map Device. Maps can only be used once.'))!;
+  for (const preset of map.presets) {
+    const q = query(preset);
+    assert.deepEqual(q.type, { discriminator: 'map', option: 'Map' });
+    assert.deepEqual(q.filters.map_filters.filters.map_tier, { min: 16, max: 16 });
+  }
+  const link = new URL(tradeUrl(parseItem(text('Item Class: Maps', 'Rarity: Rare', 'Warped Liturgy', 'Map (Tier 16)', '--------', 'Item Level: 85'))!, 'Covens'));
+  assert.deepEqual(JSON.parse(link.searchParams.get('q')!).query.type, { option: 'Map', discriminator: 'map' });
 });
