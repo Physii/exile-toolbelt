@@ -86,9 +86,10 @@ export function categoriesFor(item: Item, categories: Category[]): string[] {
   if (item.beast) return pick(['Beast']);
   if (item.rarity === 'Gem') return pick(['SkillGem']);
   if (item.rarity === 'Unique') {
-    if (!item.identified) return [];
     const c = item.itemClass;
+    // Vaal Aspects (Pieces) are in poe.ninja's unique jewels.
     const first = /Map/.test(c) ? 'UniqueMap'
+      : /Pieces/.test(c) ? 'UniqueJewel'
       : /Flask/.test(c) ? 'UniqueFlask'
         : /Jewel/.test(c) ? 'UniqueJewel'
           : /Amulet|Ring|Belt/.test(c) ? 'UniqueAccessory'
@@ -140,6 +141,16 @@ export function matchRows(item: Item, rows: Row[]): { exact: Row[]; other: Row[]
     const result = split((r) => distance(r) === 0);
     result.other.sort((a, b) => distance(a) - distance(b));
     return result;
+  }
+
+  if (item.rarity === 'Unique' && !item.identified) {
+    // Unidentified, it copies with only its base, which several uniques can share, such as the four Vaal Aspects.
+    const onBase = rows.filter((r) => (r.detail ?? '').split(' · ').includes(item.baseType));
+    const names = [...new Set(onBase.map((r) => r.name))];
+    if (names.length === 1) return matchRows({ ...item, name: names[0], identified: true }, rows);
+    // One price for each unique it could be, dearest first.
+    const best = names.map((n) => onBase.filter((r) => r.name === n).sort((a, b) => (b.listings ?? 0) - (a.listings ?? 0))[0]);
+    return { exact: [], other: best.sort((a, b) => b.chaos - a.chaos) };
   }
 
   if (item.rarity === 'Unique') {

@@ -15,9 +15,9 @@ export interface Item {
   itemClass: string; rarity: string; name: string; baseType: string;
   itemLevel?: number; links: number; gemLevel?: number; quality: number; stack: number;
   corrupted: boolean; identified: boolean;
-  /** For Viscera (Wickerman parts): where it goes, and its lines with # for numbers. */
   /** For captured beasts: the kind of beast, such as "Vivid Vulture". Its name is random. */
   beast?: string;
+  /** For Viscera (Wickerman parts): where it goes, and its lines with # for numbers. */
   viscera?: { slot?: 'head' | 'body' | 'arm' | 'leg'; lines: string[] };
 }
 

@@ -59,6 +59,9 @@ export async function checkItem(text: string, chosenLeague: string): Promise<Che
         if (item.viscera && match.other.length) {
           result.message = 'A part with several stats can be worth more or less than these, so search live listings too.';
         }
+        if (!item.identified && match.other.length) {
+          result.message = `It's unidentified, so it could be any of these ${match.other.length}. Identify it with a Scroll of Wisdom, then press the price check hotkey again. Unidentified ones for sale are a mix of them all.`;
+        }
         if (match.exact.length || match.other.length) return Object.assign(result, match);
       } catch {
         failed++;
@@ -66,7 +69,8 @@ export async function checkItem(text: string, chosenLeague: string): Promise<Che
     }
     result.message = failed
       ? `No price found, but ${failed} of ${types.length} price lists didn't load. Try again in a moment.`
-      : `No price listed for this item in ${league}.`;
+      : !item.identified ? 'Identify this item to price it, or look up its base on the trade site.'
+        : `No price listed for this item in ${league}.`;
   } catch (err) {
     result.message = (err as Error).message;
     // If the current league is unknown, so don't link to the wrong one.

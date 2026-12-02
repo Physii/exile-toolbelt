@@ -169,3 +169,29 @@ test('captured beasts are priced and searched by their kind, not their random na
   assert.deepEqual(matchRows(red, [row('Black Mórrigan')]).exact.length, 1);
   assert.equal(item('Item Class: Stackable Currency', 'Rarity: Currency', 'Chaos Orb').beast, undefined);
 });
+
+test('Vaal Aspects are told apart by name, and an unidentified one shows each it could be', () => {
+  const aspect = (...name: string[]) => item('Item Class: Pieces', 'Rarity: Unique', ...name, 'Vaal Aspect', '--------',
+    'Item Level: 85', '--------', ...(name.length ? ['They collaborated with each other'] : ['Unidentified']), '--------',
+    'This item will transform when correctly arranged with other items.');
+  const priced = (name: string, chaos: number, listings: number): Row => ({ name, detail: 'Vaal Aspect', chaos, listings });
+  // poe.ninja's unique jewels, December 2026
+  const rows = [priced('Cooperation', 1549, 55), priced('Ambition', 516, 47), priced('Curiosity', 66.8, 300), priced('Beauty', 50, 514),
+    row('Watcher\'s Eye', 'Prismatic Jewel')];
+  const lists: Category[] = ['UniqueWeapon', 'UniqueJewel'].map((type) => ({ type, label: '', group: '', source: 'stash' }));
+
+  const cooperation = aspect('Cooperation');
+  assert.equal(categoriesFor(cooperation, lists)[0], 'UniqueJewel');
+  assert.deepEqual(matchRows(cooperation, rows), { exact: [rows[0]], other: [] });
+
+  const unknown = aspect();
+  assert.equal(unknown.identified, false);
+  assert.equal(categoriesFor(unknown, lists)[0], 'UniqueJewel');
+  const { exact, other } = matchRows(unknown, rows);
+  assert.deepEqual([exact, other.map((r) => r.name)], [[], ['Cooperation', 'Ambition', 'Curiosity', 'Beauty']]);
+
+  // A base with only one unique is priced as that unique.
+  const watcher = item('Item Class: Jewels', 'Rarity: Unique', 'Prismatic Jewel', '--------', 'Unidentified');
+  assert.deepEqual(matchRows(watcher, rows).exact.map((r) => r.name), ['Watcher\'s Eye']);
+  assert.deepEqual(matchRows(item('Item Class: Jewels', 'Rarity: Unique', 'Cobalt Jewel', '--------', 'Unidentified'), rows), { exact: [], other: [] });
+});

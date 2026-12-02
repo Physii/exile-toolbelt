@@ -49,13 +49,14 @@ function checkCard(r: CheckResult, onClose?: () => void): HTMLElement {
     if (r.exact.length > 1) card.append(el('p', { class: 'note' }, 'The price depends on which version you have.'));
     if (best.lowConfidence) card.append(el('p', { class: 'note' }, 'Few of these are for sale, so check the price on the trade site.'));
   } else if (r.other.length) {
-    card.append(el('p', {}, item?.viscera ? 'Average price of parts with each stat:' : 'No price for this exact version. These are the closest:'));
+    card.append(el('p', {}, item?.viscera ? 'Average price of parts with each stat:'
+      : item && !item.identified ? 'Uniques on this base:' : 'No price for this exact version. These are the closest:'));
   }
 
   const variants = [...(r.exact.length > 1 ? r.exact : []), ...r.other].slice(0, 6);
   if (variants.length) {
     card.append(el('ul', {}, ...variants.map((v) => el('li', {},
-      el('span', {}, v.detail || v.name), el('span', {}, priceText(v.chaos, r.divineInChaos))))));
+      el('span', {}, (item && !item.identified ? v.name : v.detail) || v.name), el('span', {}, priceText(v.chaos, r.divineInChaos))))));
   }
   if (r.message) card.append(el('p', {}, r.message));
 
