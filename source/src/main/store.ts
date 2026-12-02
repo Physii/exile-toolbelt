@@ -15,6 +15,7 @@ const DEFAULTS: Settings = {
   watchlist: [],
   readListingsNote: false,
   updates: 'ask',
+  hideOnClickAway: false,
 };
 
 const file = () => path.join(app.getPath('userData'), 'settings.json');

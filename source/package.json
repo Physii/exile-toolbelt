@@ -1,6 +1,6 @@
 {
   "name": "exile-toolbelt",
-  "version": "0.9.7",
+  "version": "0.9.8",
   "private": true,
   "type": "module",
   "scripts": {
@@ -19,6 +19,7 @@
     "shots": "node --check tests/panel-shots.mjs && npm run build && electron tests/panel-shots.mjs",
     "background": "npm run build && node tests/background.mjs",
     "background:exe": "node tests/background.mjs \"release/win-unpacked/Exile Toolbelt.exe\"",
+    "click-away": "npm run build && node tests/click-away.mjs",
     "hotkeys": "npm run build && node tests/hotkeys.mjs",
     "hotkeys:exe": "node tests/hotkeys.mjs \"release/win-unpacked/Exile Toolbelt.exe\""
   },

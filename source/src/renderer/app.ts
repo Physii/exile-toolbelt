@@ -835,6 +835,10 @@ function setupSettings() {
   value('set-panel').value = settings.hotkeys.panel;
   value('set-check').value = settings.hotkeys.check;
   value('set-wiki').value = settings.hotkeys.wiki;
+  value('set-hide-away').checked = settings.hideOnClickAway;
+  $('set-hide-away').addEventListener('change', () => {
+    save({ hideOnClickAway: value('set-hide-away').checked }).catch((err) => note('settings-note', errorText(err), true));
+  });
   showHotkeys();
   // Changes as you drag it, so you can see the difference over the game.
   let opacityTimer = 0;

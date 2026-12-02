@@ -339,6 +339,7 @@ nav button.badge { position: relative; }
 #settings-form > * { max-width: 680px; }
 #settings-form h2:not(:first-child) { margin-top: 26px; }
 .field { display: grid; grid-template-columns: minmax(150px, 1fr) minmax(0, 300px); align-items: center; gap: 16px; margin: 8px 0; }
+.field > input[type=checkbox] { justify-self: start; margin: 0; }
 #settings-form .primary { margin-top: 18px; }
 #settings-form > .note { margin-top: 8px; }
 

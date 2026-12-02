@@ -75,6 +75,14 @@ function createPanel() {
   };
   panel.on('moved', remember);
   panel.on('resized', remember);
+  panel.on('blur', () => {
+    if (!settings.hideOnClickAway) return;
+    // A moment later, so focus moving to the price panel or a message box doesn't count as clicking away.
+    setTimeout(() => {
+      if (quitting || !settings.hideOnClickAway || !panel.isVisible() || BrowserWindow.getFocusedWindow()) return;
+      panel.hide();
+    }, 150);
+  });
 }
 
 function showPanel(tab?: string) {
@@ -321,6 +329,7 @@ function registerIpc() {
       }
     }
     if (patch.updates !== undefined && patch.updates !== 'auto') patch = { ...patch, updates: 'ask' };
+    if (patch.hideOnClickAway !== undefined) patch = { ...patch, hideOnClickAway: patch.hideOnClickAway === true };
     if (patch.opacity !== undefined) patch = { ...patch, opacity: Math.min(1, Math.max(0.4, patch.opacity)) };
     const next = { ...settings, ...patch };
     saveSettings(next);

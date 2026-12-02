@@ -221,6 +221,28 @@ try {
   await until(async () => (await fetch(`http://127.0.0.1:${PORT}/json`).then((r) => r.json()))
     .some((t) => t.url.endsWith('/wiki/Chaos_Orb')), 'the wiki page', 20000);
   console.log('ok: F6 opens the item\'s wiki page');
+
+  // Going back to the game leaves the panel open, unless "Hide Toolbelt when you click outside it" is on.
+  const Q = 0x51;
+  const panelShown = async () => (await panel.run('document.visibilityState')) === 'visible';
+  const openPanel = async () => {
+    await panel.run('window.toolbelt.hide()');
+    await until(async () => !await panelShown(), 'the panel to hide');
+    await focusGame();
+    await press(ALT, Q);
+    await until(async () => await panelShown() && !focused(), 'the panel to open');
+  };
+  await openPanel();
+  await focusGame();
+  await sleep(600);
+  assert.ok(await panelShown(), 'The panel hid with the setting off');
+  await panel.run('window.toolbelt.saveSettings({ hideOnClickAway: true })');
+  await openPanel();
+  await focusGame();
+  await until(async () => !await panelShown(), 'the panel to hide on clicking away');
+  await press(ALT, Q);
+  await until(panelShown, 'Alt+Q to bring it back');
+  console.log('ok: with the setting on, going back to the game hides the panel, and Alt+Q brings it back');
   console.log('Hotkey test passed');
 } catch (err) {
   failed = true;

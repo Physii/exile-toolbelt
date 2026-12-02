@@ -95,6 +95,8 @@ export interface Settings {
   links: NamedText[]; watchlist: Watched[];
   /** Whether to ask before downloading an update, or download it and install it when Toolbelt closes. */
   updates: 'ask' | 'auto';
+  /** Hide the panel when another app, such as the game, is clicked. */
+  hideOnClickAway: boolean;
   /** The user has read the note about where live listings come from. */
   readListingsNote: boolean;
   bounds?: Rect;
