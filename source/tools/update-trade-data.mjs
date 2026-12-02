@@ -1,4 +1,4 @@
-// Rebuilds static/trade-data.json: the trade site's stat ids, plus base types, gem variants and bulk trade tags.
+// Rebuilds static/trade-data.json: the trade site's stat ids, plus base types, gem variants, bulk trade tags and beasts.
 // Source: Awakened PoE Trade by Alexander Drozdov (MIT licence, kept in static/trade-data-LICENSE.txt).
 // Usage: npm run update-data [-- <commit or branch>]. Run it after a new league, then run npm test.
 import fs from 'node:fs';
@@ -33,12 +33,14 @@ const items = await rows('renderer/public/data/en/items.ndjson');
 const bases = {};
 const gems = {};
 const tags = {};
+const beasts = [];
 for (const i of items) {
   if (i.namespace === 'ITEM' && i.craftable) bases[i.refName] = i.craftable.category;
   if (i.tradeTag && (i.namespace === 'ITEM' || i.namespace === 'DIVINATION_CARD')) tags[i.refName] = i.tradeTag;
+  if (i.namespace === 'CAPTURED_BEAST') beasts.push(i.refName);
   if (i.namespace === 'GEM' && i.tradeDisc && i.gem?.normalVariant) gems[i.refName] = [i.tradeDisc, i.gem.normalVariant];
 }
 
-fs.writeFileSync('static/trade-data.json', JSON.stringify({ source: `SnosMe/awakened-poe-trade@${ref}`, stats, bases, gems, tags }));
+fs.writeFileSync('static/trade-data.json', JSON.stringify({ source: `SnosMe/awakened-poe-trade@${ref}`, stats, bases, gems, tags, beasts }));
 fs.writeFileSync('static/trade-data-LICENSE.txt', `static/trade-data.json is adapted from Awakened PoE Trade\nhttps://github.com/SnosMe/awakened-poe-trade\n\n${await get('LICENSE')}`);
-console.log(`${stats.length} stats, ${Object.keys(bases).length} bases, ${Object.keys(gems).length} gem variants, ${Object.keys(tags).length} bulk tags`);
+console.log(`${stats.length} stats, ${Object.keys(bases).length} bases, ${Object.keys(gems).length} gem variants, ${Object.keys(tags).length} bulk tags, ${beasts.length} beasts`);

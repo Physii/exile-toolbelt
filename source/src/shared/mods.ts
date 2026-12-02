@@ -14,6 +14,8 @@ export interface TradeData {
   gems: Record<string, [variant: string, gem: string]>;
   /** Items sold in bulk to their trade tags, such as "Divine Orb" to "divine". */
   tags: Record<string, string>;
+  /** Beasts that can be captured, such as "Vivid Vulture". */
+  beasts: string[];
 }
 
 export interface Mod {

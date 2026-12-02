@@ -182,6 +182,11 @@ export function searchBuilder(data: TradeData) {
   return function buildSearch(text: string): SearchForm | undefined {
     const item = parseItem(text);
     if (!item) return undefined;
+    if (item.beast) {
+      // The kind of beast, which is usually the second name. A red beast's own name might be the kind.
+      const type = [item.beast, item.name, item.baseType].find((n) => data.beasts.includes(n)) ?? item.beast;
+      return { presets: [{ name: 'Beast', type, filters: [] }], unknown: [] };
+    }
     if ((isStackable(item) || item.rarity === 'Normal') && Object.hasOwn(data.tags, item.name)) {
       return { presets: [], unknown: [], bulk: data.tags[item.name] };
     }

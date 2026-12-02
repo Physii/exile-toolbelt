@@ -225,3 +225,14 @@ test('searches Wickerman parts by slot and exact stats, or by name', () => {
   const unsure = crown(spectres, '12% chance to do something brand new');
   assert.deepEqual([unsure.unknown, unsure.presets.map((p) => p.name)], [['12% chance to do something brand new'], ['This part']]);
 });
+
+test('searches captured beasts by kind', () => {
+  const beast = (...names: string[]) => build(text('Item Class: Stackable Currency', 'Rarity: Rare', ...names, '--------',
+    'Item Level: 83', '--------', 'Right-click to add this to your bestiary.'))!;
+  for (const names of [['Assaultcrawl', 'Vivid Vulture'], ['Vivid Vulture', 'Something else'], ['Vivid Vulture']]) {
+    const form = beast(...names);
+    assert.deepEqual([form.presets.length, form.bulk], [1, undefined], names.join());
+    assert.deepEqual(query(form.presets[0]), { status: { option: 'securable' }, type: 'Vivid Vulture', stats: [{ type: 'and', filters: [] }], filters: {} });
+  }
+  assert.equal(data.beasts.length, 51);
+});

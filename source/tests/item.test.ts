@@ -153,3 +153,19 @@ test('corpses and Wombgifts check their own price lists first', () => {
   assert.equal(categoriesFor(item('Item Class: Corpses', 'Perfect Forest Tiger', '--------', 'Corpse Level: 84'), lists)[0], 'Corpse');
   assert.equal(categoriesFor(item('Item Class: Wombgifts', 'Rarity: Normal', 'Provisioning Wombgift'), lists)[0], 'Wombgift');
 });
+
+// Copied text from a real listing
+const vulture = item('Item Class: Stackable Currency', 'Rarity: Rare', 'Assaultcrawl', 'Vivid Vulture', '--------',
+  'Genus: Vultures', 'Group: Avians', 'Family: The Sands', '--------', 'Item Level: 83', '--------', 'Crimson Flock',
+  'Blood Geyser', '--------', 'Right-click to add this to your bestiary.');
+
+test('captured beasts are priced and searched by their kind, not their random name', () => {
+  assert.deepEqual([vulture.name, vulture.beast], ['Assaultcrawl', 'Vivid Vulture']);
+  const lists: Category[] = [...cats, { type: 'Beast', label: '', group: '', source: 'stash' }];
+  assert.deepEqual(categoriesFor(vulture, lists), ['Beast']);
+  assert.deepEqual(matchRows(vulture, [row('Vivid Vulture'), row('Vivid Watcher'), row('Assaultcrawl ')]).exact.map((r) => r.name), ['Vivid Vulture']);
+  assert.deepEqual(query(tradeUrl(vulture, 'Covens')), { status: { option: 'any' }, type: 'Vivid Vulture' });
+  const red = item('Item Class: Stackable Currency', 'Rarity: Unique', 'Black Mórrigan', '--------', 'Right-click to add this to your bestiary.');
+  assert.deepEqual(matchRows(red, [row('Black Mórrigan')]).exact.length, 1);
+  assert.equal(item('Item Class: Stackable Currency', 'Rarity: Currency', 'Chaos Orb').beast, undefined);
+});

@@ -33,6 +33,13 @@ async function main() {
   console.log('ok: the same search again uses the first answer');
   if (found.more) console.log(`ok: More found ${(await moreListings(found.id)).listings.length} more rows`);
 
+  // A captured beast: its first name is random, and the kind of beast comes after it.
+  const beast = build(['Item Class: Stackable Currency', 'Rarity: Rare', 'Assaultcrawl', 'Vivid Vulture', '--------',
+    'Item Level: 83', '--------', 'Right-click to add this to your bestiary.'].join('\r\n'));
+  const beasts = await searchListings({ kind: 'items', league, query: searchQuery(beast.presets[0], 'securable') });
+  assert.ok(beasts.total > 0 && beasts.listings.length > 0);
+  console.log(`ok: ${beasts.total} Vivid Vultures, ${beasts.listings.length} rows`);
+
   const { bulk } = build('Item Class: Stackable Currency\nRarity: Currency\nDivine Orb\n--------\nStack Size: 1/20');
   const offers = await searchListings({ kind: 'bulk', league, want: bulk, have: 'chaos', status: 'online' });
   console.log(`ok: ${offers.total} offers for Divine Orbs, ${offers.listings.length} rows`);

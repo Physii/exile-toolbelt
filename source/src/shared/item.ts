@@ -5,6 +5,7 @@ const num = (s: string) => Number(s.replace(/[^\d]/g, ''));
 
 const SLOTS = { Head: 'head', Torso: 'body', 'Upper Limb': 'arm', 'Lower Limb': 'leg' } as const;
 const CANNOT_USE = 'You cannot use this item';
+const BEAST_HELP = 'Right-click to add this to your bestiary.';
 
 /** "6(5-7)% more Maximum Life" becomes "#% more maximum life", to compare with poe.ninja's versions. */
 const statKey = (line: string) => line.replace(/ — Unscalable Value$/, '').replace(/ \((?:implicit|enchant|crafted|fractured)\)$/, '')
@@ -47,6 +48,8 @@ export function parseItem(text: string): Item | undefined {
     stack: num((field('Stack Size') ?? '1').split('/')[0]) || 1,
     corrupted: lines.includes('Corrupted'),
     identified: !lines.includes('Unidentified'),
+    // Captured beasts copy as currency with a random name, and the kind of beast after it.
+    ...(lines.includes(BEAST_HELP) && { beast: names[1] ?? names[0] }),
     ...(itemClass === 'Viscera' && { viscera: { slot, lines: lines.map(statKey) } }),
   };
 }
@@ -80,6 +83,7 @@ export function categoriesFor(item: Item, categories: Category[]): string[] {
   const known = new Set(categories.map((c) => c.type));
   const pick = (types: string[]) => [...new Set(types)].filter((t) => known.has(t));
   if (item.viscera) return pick(['Viscera']);
+  if (item.beast) return pick(['Beast']);
   if (item.rarity === 'Gem') return pick(['SkillGem']);
   if (item.rarity === 'Unique') {
     if (!item.identified) return [];
@@ -110,7 +114,8 @@ const hasSeveralStats = (item: Item, same: Row[]) => item.name === 'Coven Queen\
 
 /** Split the prices sharing this item's name into this exact variant and the others. */
 export function matchRows(item: Item, rows: Row[]): { exact: Row[]; other: Row[] } {
-  const same = rows.filter((r) => r.name === item.name);
+  // A red beast's own name may be the one poe.ninja lists, so both are checked.
+  const same = rows.filter((r) => r.name === item.name || (!!item.beast && r.name === item.beast));
   const split = (test: (r: Row) => boolean) => ({ exact: same.filter(test), other: same.filter((r) => !test(r)) });
 
   if (item.viscera) {
@@ -159,6 +164,9 @@ export const TRADE = 'https://www.pathofexile.com/trade';
 /** Official trade site with the item filled in. The site runs the search itself. */
 export function tradeUrl(item: Item, league: string): string {
   const lg = encodeURIComponent(league);
+  if (item.beast) {
+    return `${TRADE}/search/${lg}?q=${encodeURIComponent(JSON.stringify({ query: { status: { option: 'any' }, type: item.beast }, sort: { price: 'asc' } }))}`;
+  }
   if (isStackable(item)) return `${TRADE}/exchange/${lg}`;
   // A magic item's name mixes the base with its affixes, so there is no clean base to search for.
   if (item.rarity === 'Magic') return `${TRADE}/search/${lg}`;
