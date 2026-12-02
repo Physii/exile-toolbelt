@@ -6,14 +6,21 @@ Run every command below in this folder.
 ## Run and build
 
 - **Run it:** `npm install`, then `npm start`. Quit the installed app first, because only one copy runs at a time.
-- **Make a new installer:**
+- **Release a new version:**
   1. Raise `version` in `package.json`.
-  2. Run `npm run dist`. It replaces `Exile-Toolbelt-Setup.exe` in the main folder, and stops if the file is too big for
-     GitHub (100 MiB). It's kept small with strong compression, English language files only and no debugging files.
-  3. Run `npm run background:exe`, `npm run smoke:exe` and `npm run hotkeys:exe` to test the packaged app.
-  4. Quit Toolbelt from the tray and run the new installer. Settings, notes, saved searches and site logins are kept.
-- Every installer that's committed stays in the Git history at full size, so only commit one when you release a version.
-  GitHub recommends keeping repositories under 1 GB. GitHub Releases don't add to the history.
+  2. Run `npm run dist`. It makes `release/Exile-Toolbelt-Setup.exe` and `release/latest.yml`, which tells installed
+     copies about the update. The installer is kept small with strong compression, English language files only and no
+     debugging files.
+  3. Test it: `npm run background:exe`, `npm run smoke:exe` and `npm run hotkeys:exe`, then install it yourself.
+  4. Commit and push, then run `npm run release -- "What changed"`. It puts both files on GitHub Releases. It refuses if
+     anything isn't committed or pushed, or the version is already there. **Everyone's Toolbelt finds it within six
+     hours**, so only release a version you've tried.
+- **Updates** (`src/main/updates.ts`) use electron-updater with GitHub Releases. It checks 15 seconds after starting,
+  then every 6 hours, and rejects a download that doesn't match the fingerprint in `latest.yml`. The installer isn't
+  code-signed, so there's no publisher check: anyone who can publish releases on the GitHub account can update
+  everyone's Toolbelt. Updates never open a window over the game. In "ask" mode Toolbelt shows a notification and a
+  dot on the Settings tab. In "auto" mode it downloads, then installs when Toolbelt closes.
+- Installers aren't committed to Git, so the project doesn't grow with each version.
 
 ## Rules this app follows
 

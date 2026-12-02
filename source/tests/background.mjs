@@ -6,6 +6,7 @@
 import { spawn } from 'node:child_process';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import crypto from 'node:crypto';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
@@ -69,8 +70,27 @@ async function connect(match, what) {
   throw new Error(`Timed out waiting for ${what}`);
 }
 
+// A stand-in for GitHub Releases. Only the packaged app checks for updates. It downloads this small file, never installs it.
+const fakeInstaller = crypto.randomBytes(256 * 1024);
+let feed = { version: JSON.parse(fs.readFileSync('package.json', 'utf8')).version, sha512: crypto.createHash('sha512').update(fakeInstaller).digest('base64') };
+const updates = http.createServer((req, res) => {
+  if (req.url.startsWith('/latest.yml')) {
+    res.end(`version: ${feed.version}\nfiles:\n  - url: Exile-Toolbelt-Setup.exe\n    sha512: ${feed.sha512}\n    size: ${fakeInstaller.length}\n`
+      + `path: Exile-Toolbelt-Setup.exe\nsha512: ${feed.sha512}\nreleaseDate: '2026-12-01T00:00:00.000Z'\n`);
+  } else if (req.url.startsWith('/Exile-Toolbelt-Setup.exe')) {
+    res.end(fakeInstaller);
+  } else {
+    res.writeHead(404).end();
+  }
+});
+await new Promise((resolve) => updates.listen(0, '127.0.0.1', resolve));
+const updaterCache = path.join(process.env.LOCALAPPDATA, 'exile-toolbelt-updater');
+const hadCache = fs.existsSync(updaterCache);
+
 const args = [...(exe ? [] : ['.']), `--remote-debugging-port=${PORT}`, `--user-data-dir=${profile}`];
-const child = spawn(exe ?? electron, args, { stdio: 'ignore' });
+const child = spawn(exe ?? electron, args, {
+  stdio: 'ignore', env: { ...process.env, ...(exe && { TOOLBELT_UPDATE_URL: `http://127.0.0.1:${updates.address().port}/` }) },
+});
 let failed = false;
 try {
   const panel = await connect((t) => t.url.endsWith('#panel'), 'the panel');
@@ -94,6 +114,47 @@ try {
   const { query } = JSON.parse(new URL(result.tradeUrl).searchParams.get('q'));
   assert.deepEqual(query.stats[0].filters, [{ id: 'explicit.stat_3299347043', value: { min: 85 } }]);
   console.log(`ok: trade data loads, and a rare becomes a ${result.league} search`);
+
+  // Wickerman parts have no "Rarity:" line, and poe.ninja prices each stat separately.
+  const crown = ['Item Class: Viscera', "Coven Queen's Crown", '--------', 'Head', '--------', 'Item Level: 85', '--------',
+    '6% more Maximum Life', '11% more Maximum Lightning Damage', '--------', 'Take this to the Wickerman in a town or hideout to attach it.'].join('\n');
+  const part = await panel(`window.toolbelt.checkText(${JSON.stringify(crown)})`);
+  assert.deepEqual([part.exact.length, part.other.map((r) => r.detail).sort()], [0, ['#% more Maximum Life', '#% more Maximum Lightning Damage']]);
+  assert.equal(JSON.parse(new URL(part.tradeUrl).searchParams.get('q')).query.filters.type_filters.filters.category.option, 'viscera.head');
+  console.log(`ok: a Wickerman part shows a price for each stat (${part.other.map((r) => `${Math.round(r.chaos)} chaos`).join(', ')})`);
+
+  // Updates, in the Settings box
+  const updateBox = () => panel(`[document.getElementById('update-box').className, document.getElementById('update-title').textContent,
+    document.getElementById('update-action').hidden ? '' : document.getElementById('update-action').textContent,
+    document.querySelector('[data-tab=settings]').classList.contains('badge')]`);
+  const waitFor = async (what, test) => {
+    for (let i = 0; i < 80; i++, await sleep(250)) if (test(await updateBox())) return updateBox();
+    throw new Error(`Timed out waiting for ${what}: ${JSON.stringify(await updateBox())}`);
+  };
+  const press = (id) => panel(`document.getElementById('${id}').click()`);
+  if (!exe) {
+    await press('update-check');
+    await waitFor('updates to be off', (b) => b[1] === 'Updates are off');
+    console.log('ok: updates are off when Toolbelt isn\'t installed');
+  } else {
+    await press('update-check');
+    assert.deepEqual(await waitFor('Up to Date!', (b) => b[0].endsWith('current')), ['update-box current', 'Up to Date!', '', false]);
+    console.log('ok: Settings says Up to Date! when there\'s no newer version');
+    feed = { version: '99.0.0', sha512: crypto.createHash('sha512').update('something else').digest('base64') };
+    await press('update-check');
+    assert.deepEqual(await waitFor('the new version', (b) => b[0].endsWith('available')), ['update-box available', 'Version 99.0.0 is out', 'Update now', true]);
+    await press('update-action');
+    assert.deepEqual(await waitFor('the bad download to be refused', (b) => b[0].endsWith('error')),
+      ['update-box error', 'Update problem', 'Try again', false]);
+    assert.match(await panel(`document.getElementById('update-text').textContent`), /didn't match its fingerprint/);
+    console.log('ok: a download that doesn\'t match its fingerprint is refused');
+    feed.sha512 = crypto.createHash('sha512').update(fakeInstaller).digest('base64');
+    await press('update-action'); // Try again checks GitHub again
+    await waitFor('the new version again', (b) => b[0].endsWith('available'));
+    await press('update-action');
+    assert.deepEqual(await waitFor('the download', (b) => b[0].endsWith('ready')), ['update-box ready', 'Version 99.0.0 is ready', 'Restart now', true]);
+    console.log('ok: a good update downloads and waits for Restart now (not pressed)');
+  }
 
   await assert.rejects(popup('window.toolbelt.moreListings("old")'), /out of date/);
   console.log('ok: More only continues the latest search');
@@ -284,6 +345,8 @@ try {
 } finally {
   child.kill();
   pages.close();
+  updates.close();
+  updates.closeAllConnections();
   pages.closeAllConnections();
   if (child.exitCode === null && child.signalCode === null) await new Promise((r) => child.once('exit', r));
   // Windows can hold on to the app's files for a few seconds after it closes.
@@ -294,5 +357,8 @@ try {
     } catch { /* try again */ }
   }
   if (fs.existsSync(profile)) console.warn(`Couldn't delete ${profile}`);
+  // The stand-in update was only downloaded, but don't leave it where a real update goes.
+  if (exe && !hadCache) fs.rmSync(updaterCache, { recursive: true, force: true });
+  else if (exe) fs.rmSync(path.join(updaterCache, 'pending'), { recursive: true, force: true });
 }
 process.exit(failed ? 1 : 0);

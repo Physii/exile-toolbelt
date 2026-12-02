@@ -5,12 +5,14 @@ sites without leaving the game.
 
 ## Download
 
-1. Download **[Exile-Toolbelt-Setup.exe](Exile-Toolbelt-Setup.exe)**. On its page, click the download button.
+1. Download **[Exile-Toolbelt-Setup.exe](https://github.com/Physii/exile-toolbelt/releases/latest/download/Exile-Toolbelt-Setup.exe)**,
+   the latest version. Older versions and what changed are on the [Releases page](https://github.com/Physii/exile-toolbelt/releases).
 2. Run it. It isn't code-signed, so Windows SmartScreen may warn you. Only continue if you trust where you got it.
 3. Set PoE to **Windowed** or **Windowed Fullscreen**.
 4. Press **Alt+Q** to open Toolbelt. It starts in the system tray, without opening a window.
 
-To update, quit Toolbelt from its tray icon, then run the new installer. Your settings, notes and saved searches are kept.
+Toolbelt checks GitHub for updates. Settings shows **Up to Date!**, or offers the new version. You can also have it
+download updates and install them when Toolbelt closes. Your settings, notes and saved searches are kept.
 
 ![The search builder in Exile Toolbelt, with map filters and mods to want or avoid](source/docs/search-builder.png)
 

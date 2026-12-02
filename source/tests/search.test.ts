@@ -203,3 +203,25 @@ test('fills in the exact roll from a unique', () => {
   assert.deepEqual([quiver.on, quiver.min, quiver.max], [true, 208, undefined]);
   assert.deepEqual([find(p, 'Critical Strike Chance').min, find(p, 'Attacks per Second').min], [5, 1.4]);
 });
+
+test('searches Wickerman parts by slot and exact stats, or by name', () => {
+  const crown = (...stats: string[]) => build(text('Item Class: Viscera', 'Coven Queen\'s Crown', '--------', 'Head', '--------',
+    'Item Level: 85', '--------', ...stats, '--------', 'Sinew cleft from bone, the crown was placed atop her head,', '--------',
+    'Take this to the Wickerman in a town or hideout to attach it.'))!;
+  const stats = [{ id: 'implicit.stat_125218179', value: { min: 1 } }, { id: 'implicit.stat_1214232297', value: { min: 7 } }];
+  const spectres = '+1 to maximum number of Spectres';
+  for (const form of [
+    crown(spectres, '7% chance to Recover all Life when you Kill an Enemy'),
+    crown('{ Implicit Modifier }', spectres, '{ Implicit Modifier }', '7(5-7)% chance to Recover all Life when you Kill an Enemy'),
+    crown('{ Some Other Modifier — Life }', `${spectres} (implicit)`, '7(5-7)% chance to Recover all Life when you Kill an Enemy (implicit)'),
+  ]) {
+    assert.deepEqual([form.unknown, form.presets.map((p) => p.name)], [[], ['Same stats', 'This part']]);
+    const [any, part] = form.presets.map(query);
+    assert.deepEqual(any.filters, { type_filters: { filters: { category: { option: 'viscera.head' } } } });
+    assert.deepEqual([any.type, any.stats[0].filters], [undefined, stats]);
+    assert.deepEqual([part.type, part.filters, part.stats[0].filters], ['Coven Queen\'s Crown', {}, stats]);
+  }
+  // Searching every head without its best stat would give the wrong price.
+  const unsure = crown(spectres, '12% chance to do something brand new');
+  assert.deepEqual([unsure.unknown, unsure.presets.map((p) => p.name)], [['12% chance to do something brand new'], ['This part']]);
+});

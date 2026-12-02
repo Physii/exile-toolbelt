@@ -15,6 +15,8 @@ export interface Item {
   itemClass: string; rarity: string; name: string; baseType: string;
   itemLevel?: number; links: number; gemLevel?: number; quality: number; stack: number;
   corrupted: boolean; identified: boolean;
+  /** For Viscera (Wickerman parts): where it goes, and its lines with # for numbers. */
+  viscera?: { slot?: 'head' | 'body' | 'arm' | 'leg'; lines: string[] };
 }
 
 /** One thing to search for: a mod, a defence, or an on/off chip such as "6 links". */
@@ -89,12 +91,21 @@ export interface Settings {
   notes: string;
   regexes: NamedText[];
   links: NamedText[]; watchlist: Watched[];
+  /** Whether to ask before downloading an update, or download it and install it when Toolbelt closes. */
+  updates: 'ask' | 'auto';
   /** The user has read the note about where live listings come from. */
   readListingsNote: boolean;
   bounds?: Rect;
 }
 
 export type SettingsPatch = Partial<Omit<Settings, 'bounds' | 'version'>>;
+export interface UpdateState {
+  status: 'idle' | 'checking' | 'current' | 'available' | 'downloading' | 'ready' | 'error' | 'dev';
+  /** This version, and the newest one on GitHub when there is one. */
+  version: string; latest?: string;
+  percent?: number; error?: string; checkedAt?: number;
+}
+
 export interface SettingsState { settings: Settings; failedHotkeys: string[] }
 export type ToolAction = 'back' | 'forward' | 'reload' | 'home';
 export interface ToolsState {
@@ -170,6 +181,11 @@ export interface Api {
   openFolder(kind: LibraryKind): Promise<void>;
   /** The modifiers and names for the search builder. */
   regexData(): Promise<RegexData>;
+  getUpdate(): Promise<UpdateState>;
+  checkUpdate(): Promise<UpdateState>;
+  downloadUpdate(): Promise<UpdateState>;
+  installUpdate(): Promise<void>;
+  onUpdate(cb: (s: UpdateState) => void): void;
   hide(): Promise<void>;
   onTools(cb: (s: ToolsState) => void): void;
   onShowTab(cb: (tab: string) => void): void;

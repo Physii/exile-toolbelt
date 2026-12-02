@@ -42,6 +42,7 @@ async function main() {
       getSettings: async () => ({ settings, failedHotkeys: [] }),
       catalog: async () => { if (online) return catalog; throw new Error('Can\\'t reach poe.ninja. Check your internet connection, then try again.'); },
       toolsBounds: nothing, openTool: nothing, closeTool: nothing, lookUp: nothing, toolAction: nothing, hide: nothing,
+      getUpdate: async () => ({ status: 'current', version: '0.9.6', checkedAt: Date.now() }), onUpdate: () => {},
       regexData: async () => data,
       prices: async (type) => type === 'Currency' ? market : ({ divineInChaos: 120, fetchedAt: 0, rows: [['Black Mórrigan', 480], ['Vivid Vulture', 60], ['Craicic Croaker', 3]].map(([name, chaos]) => ({ name, chaos })) }),
       createFile: async (kind, parent, folder, name, text) => { const p = parent + '/' + name + '.json'; regexes[p] = text; return p; },

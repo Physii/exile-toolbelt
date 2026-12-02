@@ -323,6 +323,16 @@ summary:hover { color: var(--ink); }
 
 /* ---- Settings ---- */
 
+.update-box { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; padding: 12px 16px; border-radius: 8px; background: var(--side); }
+.update-box > div { flex: 1; min-width: 0; }
+.update-box strong { font: 500 19px/1.25 var(--title); }
+.update-box.current { background: var(--accent-soft); }
+.update-box.current strong { color: var(--accent); }
+.update-box.available strong, .update-box.ready strong { color: var(--accent); }
+.update-box.error strong { color: var(--down); }
+nav button.badge::before { content: ''; position: absolute; top: 9px; right: 6px; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+nav button.badge { position: relative; }
+
 #settings-form > * { max-width: 680px; }
 #settings-form h2:not(:first-child) { margin-top: 26px; }
 .field { display: grid; grid-template-columns: minmax(150px, 1fr) minmax(0, 300px); align-items: center; gap: 16px; margin: 8px 0; }

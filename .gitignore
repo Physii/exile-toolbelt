@@ -9,3 +9,6 @@ __pycache__/
 shots/
 release/
 CLAUDE.md
+
+# Installers go on GitHub Releases, never in Git
+*.exe

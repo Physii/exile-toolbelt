@@ -2,7 +2,7 @@ import { wikiSearch } from '../shared/item.ts';
 import { searchQuery, searchUrl } from '../shared/search.ts';
 import { customId, isWebUrl, TOOLS } from '../shared/tools.ts';
 import type {
-  Catalog, CheckResult, Filter, Listing, ListingsPage, ListingStatus, Prices, Row, SearchForm, SearchPreset, Settings, SettingsPatch, ToolsState,
+  Catalog, CheckResult, Filter, Listing, ListingsPage, ListingStatus, Prices, Row, SearchForm, SearchPreset, Settings, SettingsPatch, ToolsState, UpdateState,
 } from '../shared/types.ts';
 import { $, api, drawIcons, el, errorText, format, icon, note, priceText } from './dom.ts';
 import { setupNotes } from './notes.ts';
@@ -49,7 +49,7 @@ function checkCard(r: CheckResult, onClose?: () => void): HTMLElement {
     if (r.exact.length > 1) card.append(el('p', { class: 'note' }, 'The price depends on which version you have.'));
     if (best.lowConfidence) card.append(el('p', { class: 'note' }, 'Few of these are for sale, so check the price on the trade site.'));
   } else if (r.other.length) {
-    card.append(el('p', {}, 'No price for this exact version. These are the closest:'));
+    card.append(el('p', {}, item?.viscera ? 'Average price of parts with each stat:' : 'No price for this exact version. These are the closest:'));
   }
 
   const variants = [...(r.exact.length > 1 ? r.exact : []), ...r.other].slice(0, 6);
@@ -743,8 +743,54 @@ function showHotkeys() {
   }
 }
 
+function showUpdate(s: UpdateState) {
+  const box = $('update-box');
+  const action = $<HTMLButtonElement>('update-action');
+  const check = $<HTMLButtonElement>('update-check');
+  const when = s.checkedAt ? ` Checked at ${new Date(s.checkedAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}.` : '';
+  const [title, text, button] = ({
+    idle: ['Checking for updates soon', `You have version ${s.version}.`, ''],
+    checking: ['Checking for updates…', `You have version ${s.version}.`, ''],
+    current: ['Up to Date!', `You have the latest version, ${s.version}.${when}`, ''],
+    available: [`Version ${s.latest} is out`, `You have ${s.version}. Updating takes a minute, then Toolbelt opens again.`, 'Update now'],
+    downloading: [`Downloading version ${s.latest}… ${s.percent ?? 0}%`, 'It installs when Toolbelt closes.', ''],
+    ready: [`Version ${s.latest} is ready`, 'It installs when you quit Toolbelt, or restart now. It only takes a moment.', 'Restart now'],
+    error: ['Update problem', s.error ?? 'Something went wrong.', s.latest ? 'Try again' : ''],
+    dev: ['Updates are off', 'Toolbelt only checks for updates when it\'s installed.', ''],
+  } as const)[s.status];
+  box.className = `update-box ${s.status}`;
+  $('update-title').textContent = title;
+  $('update-text').textContent = text;
+  action.textContent = button;
+  action.hidden = !button;
+  check.disabled = ['checking', 'downloading', 'ready', 'dev'].includes(s.status);
+  // A dot on the Settings tab when there's something to do.
+  document.querySelector('[data-tab=settings]')?.classList.toggle('badge', s.status === 'available' || s.status === 'ready');
+}
+
+function setupUpdates() {
+  const select = $<HTMLSelectElement>('set-updates');
+  select.value = settings.updates === 'auto' ? 'auto' : 'ask';
+  select.addEventListener('change', () => {
+    save({ updates: select.value === 'auto' ? 'auto' : 'ask' }).catch((err) => note('settings-note', errorText(err), true));
+  });
+  const run = (call: () => Promise<UpdateState>) => {
+    call().then(showUpdate, (err) => note('settings-note', errorText(err), true));
+  };
+  $('update-check').addEventListener('click', () => run(api.checkUpdate));
+  $('update-action').addEventListener('click', () => {
+    const status = $('update-box').classList;
+    if (status.contains('ready')) void api.installUpdate();
+    else if (status.contains('error')) run(api.checkUpdate);
+    else run(api.downloadUpdate);
+  });
+  api.onUpdate(showUpdate);
+  run(api.getUpdate);
+}
+
 function setupSettings() {
   const value = (id: string) => $<HTMLInputElement>(id);
+  setupUpdates();
   fillLeagues();
   value('set-league').value = settings.league;
   value('set-opacity').value = String(Math.round(settings.opacity * 100));

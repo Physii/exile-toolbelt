@@ -3,15 +3,26 @@ import type { Category, Item, Row } from './types.ts';
 
 const num = (s: string) => Number(s.replace(/[^\d]/g, ''));
 
+const SLOTS = { Head: 'head', Torso: 'body', 'Upper Limb': 'arm', 'Lower Limb': 'leg' } as const;
+const CANNOT_USE = 'You cannot use this item';
+
+/** "6(5-7)% more Maximum Life" becomes "#% more maximum life", to compare with poe.ninja's versions. */
+const statKey = (line: string) => line.replace(/ — Unscalable Value$/, '').replace(/ \((?:implicit|enchant|crafted|fractured)\)$/, '')
+  .replace(/(\d)\([^)]*\)/g, '$1').replace(/\d+(?:\.\d+)?/g, '#').trim().toLowerCase();
+
 export function parseItem(text: string): Item | undefined {
-  const sections = text.replace(/\r/g, '').trim().split(/\n-{4,}(?:\n|$)/)
+  // PoE adds invisible characters to some copied items.
+  const sections = text.replace(/[\r\u200b\ufeff]/g, '').trim().split(/\n-{4,}(?:\n|$)/)
     .map((s) => s.split('\n').map((l) => l.trim()).filter(Boolean));
-  const head = sections[0] ?? [];
+  let head = sections[0] ?? [];
+  // This warning can have its own divider, which puts the name in the next section.
+  if (head.at(-1)?.startsWith(CANNOT_USE)) head = [...head, ...(sections[1] ?? [])];
+  // Some items, such as Viscera, have no rarity.
   const rarityAt = head.findIndex((l) => l.startsWith('Rarity: '));
-  if (rarityAt < 0) return undefined;
-  const rarity = head[rarityAt].slice(8);
+  if (rarityAt < 0 && !head[0]?.startsWith('Item Class: ')) return undefined;
+  const rarity = rarityAt < 0 ? 'Normal' : head[rarityAt].slice(8);
   const itemClass = head.find((l) => l.startsWith('Item Class: '))?.slice(12) ?? '';
-  const names = head.slice(rarityAt + 1).filter((l) => !l.startsWith('You cannot use this item'));
+  const names = head.slice(Math.max(0, rarityAt) + 1).filter((l) => !l.startsWith(CANNOT_USE));
   if (!names.length) return undefined;
   const lines = sections.flat();
   const field = (label: string) => lines.find((l) => l.startsWith(`${label}: `))?.slice(label.length + 2);
@@ -25,6 +36,7 @@ export function parseItem(text: string): Item | undefined {
   const groups = (field('Sockets') ?? '').split(' ').filter(Boolean);
   const level = field('Level');
   const itemLevel = field('Item Level');
+  const slot = Object.entries(SLOTS).find(([label]) => sections.some((s) => s.length === 1 && s[0] === label))?.[1];
   return {
     itemClass, rarity, name,
     baseType: rarity === 'Gem' ? name : baseType,
@@ -35,6 +47,7 @@ export function parseItem(text: string): Item | undefined {
     stack: num((field('Stack Size') ?? '1').split('/')[0]) || 1,
     corrupted: lines.includes('Corrupted'),
     identified: !lines.includes('Unidentified'),
+    ...(itemClass === 'Viscera' && { viscera: { slot, lines: lines.map(statKey) } }),
   };
 }
 
@@ -45,6 +58,8 @@ const CLASS_HINTS: [RegExp, string[]][] = [
   [/Divination/, ['DivinationCard']],
   [/Map Fragment|Misc Map/, ['Fragment', 'Thread', 'Scarab', 'Invitation', 'Astrolabe']],
   [/Delve|Resonator/, ['Resonator', 'Fossil']],
+  [/Corpse/, ['Corpse']],
+  [/Wombgift/, ['Wombgift']],
 ];
 
 const NAME_HINTS: [RegExp, string][] = [
@@ -64,6 +79,7 @@ const MAX_LISTS = 8;
 export function categoriesFor(item: Item, categories: Category[]): string[] {
   const known = new Set(categories.map((c) => c.type));
   const pick = (types: string[]) => [...new Set(types)].filter((t) => known.has(t));
+  if (item.viscera) return pick(['Viscera']);
   if (item.rarity === 'Gem') return pick(['SkillGem']);
   if (item.rarity === 'Unique') {
     if (!item.identified) return [];
@@ -75,7 +91,7 @@ export function categoriesFor(item: Item, categories: Category[]): string[] {
             : /Helmet|Body Armour|Glove|Boot|Shield|Quiver/.test(c) ? 'UniqueArmour' : 'UniqueWeapon';
     return pick([first, 'UniqueArmour', 'UniqueWeapon', 'UniqueAccessory', 'UniqueJewel', 'UniqueFlask', 'UniqueMap']);
   }
-  if (!isStackable(item) && !/Map Fragment|Misc Map|Delve|Omen|Incubator|Tattoo/.test(item.itemClass)) return [];
+  if (!isStackable(item) && !/Map Fragment|Misc Map|Delve|Omen|Incubator|Tattoo|Corpse|Wombgift/.test(item.itemClass)) return [];
   const hinted = CLASS_HINTS.find(([re]) => re.test(item.itemClass))?.[1] ?? ['Currency', 'Essence', 'Oil', 'Fossil'];
   const rest = categories
     .filter((c) => c.source === 'exchange' || /Invitation|Vial|Wombgift|Incubator/.test(c.type))
@@ -89,10 +105,25 @@ const gemDetail = (r: Row) => {
   return m ? { level: Number(m[1]), quality: Number(m[2] ?? 0), corrupted: !!m[3] } : undefined;
 };
 
+/** Coven Queen's Crown is the only part that can have several stats, so one match might not be all of it. */
+const hasSeveralStats = (item: Item, same: Row[]) => item.name === 'Coven Queen\'s Crown' || same.length > 20;
+
 /** Split the prices sharing this item's name into this exact variant and the others. */
 export function matchRows(item: Item, rows: Row[]): { exact: Row[]; other: Row[] } {
   const same = rows.filter((r) => r.name === item.name);
   const split = (test: (r: Row) => boolean) => ({ exact: same.filter(test), other: same.filter((r) => !test(r)) });
+
+  if (item.viscera) {
+    // poe.ninja has a price for each stat, such as "#% more Maximum Life". A few parts have lines joined with " / ".
+    const { lines } = item.viscera;
+    const partsOf = (r: Row) => (r.detail ?? '').split(' / ').map(statKey);
+    const found = same.filter((r) => partsOf(r).every((p) => lines.includes(p)))
+      .sort((a, b) => b.chaos - a.chaos);
+    if (!found.length) return { exact: [], other: [] };
+    // A part can have several stats, and their prices can't just be added up.
+    const isOneStat = new Set(found.map((r) => r.detail)).size === 1;
+    return isOneStat && !hasSeveralStats(item, same) ? { exact: found, other: [] } : { exact: [], other: found };
+  }
 
   if (item.rarity === 'Gem') {
     const distance = (r: Row) => {
@@ -141,7 +172,7 @@ export function tradeUrl(item: Item, league: string): string {
   if (item.rarity === 'Gem') {
     if (item.gemLevel) misc.gem_level = { min: item.gemLevel };
     if (item.quality) misc.quality = { min: item.quality };
-  } else {
+  } else if (!item.viscera) {
     filters.type_filters = { filters: { rarity: { option: item.rarity.toLowerCase() } } };
     if (item.rarity !== 'Unique' && item.itemLevel) misc.ilvl = { min: item.itemLevel };
   }

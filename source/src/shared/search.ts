@@ -12,6 +12,7 @@ const CATEGORY_IDS: Record<string, string> = {
   Staff: 'weapon.staff', 'Two-Handed Axe': 'weapon.twoaxe', 'Two-Handed Mace': 'weapon.twomace',
   'Two-Handed Sword': 'weapon.twosword', Wand: 'weapon.wand', Warstaff: 'weapon.warstaff',
 };
+const SLOT_NAMES = { head: 'Any head', body: 'Any torso', arm: 'Any upper limb', leg: 'Any lower limb' };
 /** Their base decides what they are, so similar items must share it. */
 const BASE_MATTERS = ['Cluster Jewel', 'Flask', 'Jewel', 'Abyss Jewel'];
 const INFLUENCES = ['Shaper', 'Elder', 'Crusader', 'Hunter', 'Redeemer', 'Warlord'];
@@ -161,6 +162,22 @@ export function searchBuilder(data: TradeData) {
     return { presets: [{ name: 'Gem', type: gem ?? item.name, variant, filters }], unknown: [] };
   }
 
+  /** Viscera (Wickerman parts) list their stats after the item level. They count as implicits. */
+  function visceraSearch(item: Item, text: string): SearchForm {
+    const marked = text.replace(/\r/g, '').replace(/^\{ .*\}$/gm, '{ Implicit Modifier }')
+      .replace(/(^Item Level: \d+\n-{4,}\n)(?!\{)/m, '$1{ Implicit Modifier }\n');
+    const { mods, unknown } = readMods(marked);
+    const stats = () => merged(mods).map((mod) => ({ ...modFilter(mod), on: true }));
+    const part: SearchPreset = { name: 'This part', type: item.baseType, filters: stats() };
+    const slot = item.viscera?.slot;
+    // If a stat can't be searched, other parts could match without it, so only search for this one.
+    if (!slot || !mods.length || unknown.length) return { presets: [part], unknown };
+    const anyPart: SearchPreset = {
+      name: 'Same stats', category: `viscera.${slot}`, categoryName: SLOT_NAMES[slot], filters: stats(),
+    };
+    return { presets: [anyPart, part], unknown };
+  }
+
   /** Filters for this item. Things sold in bulk have a tag instead. */
   return function buildSearch(text: string): SearchForm | undefined {
     const item = parseItem(text);
@@ -170,6 +187,7 @@ export function searchBuilder(data: TradeData) {
     }
     if (isStackable(item)) return undefined;
     if (item.rarity === 'Gem') return gemSearch(item);
+    if (item.viscera) return visceraSearch(item, text);
 
     // A magic item's name is its base with affixes around it.
     const named = item.baseType.replace(/ \(Tier \d+\)$/, '');

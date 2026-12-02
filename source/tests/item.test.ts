@@ -99,3 +99,57 @@ test('item hotkeys only accept keys that are safe with Ctrl+C', () => {
     assert.equal(itemKeyCode(bad), undefined, bad);
   }
 });
+
+// Copied text from real listings. Viscera have no "Rarity:" line.
+const viscera = (name: string, slot: string, ...stats: string[]) => item('Item Class: Viscera', name, '--------', slot, '--------',
+  'Requirements:', 'Level: 54', '--------', 'Item Level: 83', '--------', ...stats, '--------',
+  'Take this to the Wickerman in a town or hideout to attach it.', '--------', 'Note: ~b/o 1 alch');
+
+test('reads items that have no rarity, such as Wickerman parts', () => {
+  const hand = viscera('Smuggler\'s Hand', 'Upper Limb', '9% increased Quantity of Gold Dropped by Slain Enemies');
+  assert.deepEqual([hand.name, hand.baseType, hand.rarity, hand.itemLevel, hand.viscera?.slot], ['Smuggler\'s Hand', 'Smuggler\'s Hand', 'Normal', 83, 'arm']);
+  for (const [label, slot] of [['Head', 'head'], ['Torso', 'body'], ['Lower Limb', 'leg']]) assert.equal(viscera('X', label, 'Y').viscera?.slot, slot);
+  assert.deepEqual(categoriesFor(hand, [...cats, { type: 'Viscera', label: '', group: '', source: 'stash' }]), ['Viscera']);
+  assert.equal(query(tradeUrl(hand, 'Covens')).filters.type_filters, undefined);
+  assert.equal(tabula.viscera, undefined);
+  for (const text of ['Viscera\nSmuggler\'s Hand', 'Item Class: Viscera']) assert.equal(parseItem(text), undefined);
+});
+
+test('reads items you can\'t use, wherever PoE puts the warning', () => {
+  const warning = 'You cannot use this item. Its stats will be ignored';
+  const same = item('Item Class: Boots', 'Rarity: Rare', warning, 'Doom Stride', 'Slink Boots', '--------', 'Item Level: 86');
+  const divided = item('Item Class: Boots', 'Rarity: Rare', warning, '--------', 'Doom Stride', 'Slink Boots', '--------', 'Item Level: 86');
+  const part = item('Item Class: Viscera', warning, '--------', 'Vendigo Claws', '--------', 'Upper Limb', '--------', 'Item Level: 68');
+  for (const boots of [same, divided]) assert.deepEqual([boots.name, boots.baseType, boots.itemLevel], ['Doom Stride', 'Slink Boots', 86]);
+  assert.deepEqual([part.name, part.viscera?.slot], ['Vendigo Claws', 'arm']);
+  assert.equal(item('\u200bItem Class: Boots', 'Rarity: Rare', 'Doom \u200bStride', 'Slink Boots').name, 'Doom Stride');
+});
+
+test('prices a Wickerman part by its stat, not just its name', () => {
+  const price = (name: string, detail: string, chaos: number): Row => ({ name, detail, chaos });
+  const crown = 'Coven Queen\'s Crown';
+  const rows = [
+    price(crown, '+# to maximum number of Spectres', 67980), price(crown, '#% more Maximum Life', 2582),
+    price(crown, '#% more Maximum Lightning Damage', 4819), price('Smuggler\'s Hand', '#% increased Quantity of Gold Dropped by Slain Enemies', 1),
+    price('Sirus\' Head', '#% increased Damage', 5), price('Sirus\' Head', '#% reduced Damage taken', 90),
+    price('Greater Solar Shield', '#% of Cold Damage from Hits taken as Fire Damage / #% of Lightning Damage from Hits taken as Fire Damage', 12),
+  ];
+  const find = (part: ReturnType<typeof viscera>) => {
+    const { exact, other } = matchRows(part, rows);
+    return [exact.map((r) => r.chaos), other.map((r) => r.chaos)];
+  };
+  assert.deepEqual(find(viscera('Smuggler\'s Hand', 'Upper Limb', '9(8-12)% increased Quantity of Gold Dropped by Slain Enemies')), [[1], []]);
+  assert.deepEqual(find(viscera('Sirus\' Head', 'Head', '4% reduced Damage taken (implicit)')), [[90], []]);
+  assert.deepEqual(find(viscera('Greater Solar Shield', 'Torso', '12% of Cold Damage from Hits taken as Fire Damage',
+    '13% of Lightning Damage from Hits taken as Fire Damage')), [[12], []]);
+  // Each of the crown's stats has its own price, and they're never added together.
+  assert.deepEqual(find(viscera(crown, 'Head', '6% more Maximum Life', '+1 to maximum number of Spectres')), [[], [67980, 2582]]);
+  assert.deepEqual(find(viscera(crown, 'Head', '6% more Maximum Life', 'Something new')), [[], [2582]]);
+  assert.deepEqual(find(viscera(crown, 'Head', 'Something new')), [[], []]);
+});
+
+test('corpses and Wombgifts check their own price lists first', () => {
+  const lists: Category[] = [...cats, ...['Corpse', 'Wombgift'].map((type): Category => ({ type, label: '', group: '', source: 'stash' }))];
+  assert.equal(categoriesFor(item('Item Class: Corpses', 'Perfect Forest Tiger', '--------', 'Corpse Level: 84'), lists)[0], 'Corpse');
+  assert.equal(categoriesFor(item('Item Class: Wombgifts', 'Rarity: Normal', 'Provisioning Wombgift'), lists)[0], 'Wombgift');
+});

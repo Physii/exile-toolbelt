@@ -14,6 +14,7 @@ const DEFAULTS: Settings = {
   links: [],
   watchlist: [],
   readListingsNote: false,
+  updates: 'ask',
 };
 
 const file = () => path.join(app.getPath('userData'), 'settings.json');

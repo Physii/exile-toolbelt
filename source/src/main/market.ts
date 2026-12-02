@@ -56,6 +56,9 @@ export async function checkItem(text: string, chosenLeague: string): Promise<Che
         const p = await prices(league, type);
         result.divineInChaos ??= p.divineInChaos;
         const match = matchRows(item, p.rows);
+        if (item.viscera && match.other.length) {
+          result.message = 'A part with several stats can be worth more or less than these, so search live listings too.';
+        }
         if (match.exact.length || match.other.length) return Object.assign(result, match);
       } catch {
         failed++;

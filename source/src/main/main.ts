@@ -22,6 +22,7 @@ import { catalog, checkItem, prices, resolveLeague } from './market.ts';
 import { createLibrary, type LibraryOptions } from './library.ts';
 import { loadSettings, saveSettings } from './store.ts';
 import { createTools } from './tools.ts';
+import { createUpdates, notify } from './updates.ts';
 import { moreListings, searchListings } from './trade-api.ts';
 
 const asset = (name: string) => path.join(__dirname, name);
@@ -29,6 +30,7 @@ const asset = (name: string) => path.join(__dirname, name);
 let panel: BrowserWindow;
 let popup: BrowserWindow;
 let tools: ReturnType<typeof createTools>;
+let updates: ReturnType<typeof createUpdates>;
 let tray: Tray | undefined;
 let quitting = false;
 let settings = loadSettings();
@@ -208,7 +210,8 @@ async function priceCheck() {
   void checkItem(text, settings.league).then((result) => {
     if (id !== checkId) return;
     // Live listings show the price, so a missing average doesn't need explaining.
-    const message = search && result.league ? undefined : result.message;
+    const hasPrice = result.exact.length > 0 || result.other.length > 0;
+    const message = search && result.league && !hasPrice ? undefined : result.message;
     openPopup({ ...result, id, search, message }, anchor);
   });
 }
@@ -317,6 +320,7 @@ function registerIpc() {
         throw new Error(`${key} can't be an item hotkey. Use F1 to F24, or Ctrl or Alt with a letter (not C) or number.`);
       }
     }
+    if (patch.updates !== undefined && patch.updates !== 'auto') patch = { ...patch, updates: 'ask' };
     if (patch.opacity !== undefined) patch = { ...patch, opacity: Math.min(1, Math.max(0.4, patch.opacity)) };
     const next = { ...settings, ...patch };
     saveSettings(next);
@@ -390,6 +394,10 @@ function registerIpc() {
     if (problem) throw new Error(`Windows couldn't open the folder. ${problem}`);
   });
   handle('regex-data', async () => JSON.parse(await fs.promises.readFile(asset('regex-data.json'), 'utf8')));
+  handle('get-update', () => updates.get());
+  handle('check-update', () => updates.check());
+  handle('download-update', () => updates.download());
+  handle('install-update', () => updates.install());
   handle('hide', (e) => {
     if (e.sender === popup.webContents) closePopup();
     else hideWindow(panel);
@@ -414,6 +422,11 @@ if (!app.requestSingleInstanceLock()) {
       return league ? `${TRADE}/search/${encodeURIComponent(league)}` : TRADE;
     });
     popup = appWindow({ width: POPUP_WIDTH, height: 200, resizable: false }, 'check');
+    updates = createUpdates({
+      mode: () => settings.updates,
+      send: (state) => { if (!panel.isDestroyed()) panel.webContents.send('update', state); },
+      notify,
+    });
     registerIpc();
     registerHotkeys();
     setInterval(watchGameFocus, 250);
@@ -430,5 +443,6 @@ if (!app.requestSingleInstanceLock()) {
     // Starts in the tray. Opening it again, the tray icon and the panel hotkey all show the panel.
     if (process.argv.includes('--show')) panel.once('ready-to-show', () => showPanel());
     setTimeout(() => searchFor(''), 2000); // load the trade data before the first price check
+    updates.start();
   });
 }

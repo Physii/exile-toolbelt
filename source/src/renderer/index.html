@@ -138,6 +138,17 @@
         </div>
       </section>
       <section id="settings"><form class="pad scroll" id="settings-form">
+        <div id="update-box" class="update-box" role="status">
+          <div><strong id="update-title"></strong><p id="update-text" class="note"></p></div>
+          <button type="button" id="update-action" class="primary" hidden></button>
+          <button type="button" id="update-check">Check now</button>
+        </div>
+        <label class="field">When there's an update
+          <select id="set-updates">
+            <option value="ask">Ask me first</option>
+            <option value="auto">Download it, and install it when Toolbelt closes</option>
+          </select>
+        </label>
         <h2>General</h2>
         <label class="field">League (leave blank for the current one) <input id="set-league" list="leagues" spellcheck="false"></label>
         <datalist id="leagues"></datalist>

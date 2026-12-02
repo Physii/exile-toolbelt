@@ -1,6 +1,6 @@
 {
   "name": "exile-toolbelt",
-  "version": "0.9.4",
+  "version": "0.9.6",
   "private": true,
   "type": "module",
   "scripts": {
@@ -9,8 +9,9 @@
     "typecheck": "tsc --noEmit",
     "test": "node --experimental-strip-types --test tests/*.test.ts",
     "smoke": "npm run build && node tests/smoke.mjs",
-    "dist": "npm run typecheck && npm test && npm run build && electron-builder --win nsis --publish never && node tools/place-installer.mjs",
+    "dist": "npm run typecheck && npm test && npm run build && electron-builder --win nsis --publish never && node tools/check-release.mjs",
     "smoke:exe": "node tests/smoke.mjs \"release/win-unpacked/Exile Toolbelt.exe\"",
+    "release": "node tools/release.mjs",
     "update-regex-data": "node --experimental-strip-types tools/update-regex-data.mjs",
     "update-data": "node tools/update-trade-data.mjs",
     "panel": "node --check tests/price-panel.mjs && npm run build && esbuild src/shared/search.ts --bundle --format=esm --outfile=dist/test-search.mjs --log-level=warning && electron tests/price-panel.mjs",
@@ -53,7 +54,9 @@
       "package.json"
     ],
     "compression": "maximum",
-    "electronLanguages": ["en-US"],
+    "electronLanguages": [
+      "en-US"
+    ],
     "win": {
       "target": "nsis",
       "icon": "static/icon.png"
@@ -68,10 +71,19 @@
       "differentialPackage": false,
       "artifactName": "Exile-Toolbelt-Setup.${ext}"
     },
-    "npmRebuild": false
+    "npmRebuild": false,
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "Physii",
+        "repo": "exile-toolbelt",
+        "releaseType": "release"
+      }
+    ]
   },
   "dependencies": {
     "@ghostery/adblocker-electron": "^2.20.3",
+    "electron-updater": "^6.8.11",
     "koffi": "^3.3.8"
   }
 }
