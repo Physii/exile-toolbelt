@@ -2,6 +2,7 @@
 // hotkey is pressed, sends one copy (Ctrl+Alt+C). It also reads where the window is, and whether the mouse or Esc
 // was pressed so the price panel can close. It never opens the game's process, memory or files.
 import koffi from 'koffi';
+import { copyKeys } from '../shared/hotkey.ts';
 
 const user32 = koffi.load('user32.dll');
 const GetForegroundWindow = user32.func('intptr_t __stdcall GetForegroundWindow()');
@@ -61,16 +62,12 @@ export function pressedSinceLastCall(): { click: boolean; escape: boolean } {
 
 export const isKeyDown = (vk: number): boolean => GetAsyncKeyState(vk) < 0;
 
+const KEYS = { ctrl: [VK_CONTROL, 0x1d], alt: [VK_ALT, 0x38], c: [VK_C, 0x2e] } as const;
+
 function sendCopy(): boolean {
-  // With Alt, PoE includes each mod's tier and roll range.
-  // If Ctrl or Alt is already held for the hotkey, leave it alone so it isn't released early.
-  const held = { ctrl: isKeyDown(VK_CONTROL), alt: isKeyDown(VK_ALT) };
-  const keys: [vk: number, scan: number, up: boolean][] = [[VK_C, 0x2e, false], [VK_C, 0x2e, true]];
-  for (const [isHeld, vk, scan] of [[held.alt, VK_ALT, 0x38], [held.ctrl, VK_CONTROL, 0x1d]] as const) {
-    if (isHeld) continue;
-    keys.unshift([vk, scan, false]);
-    keys.push([vk, scan, true]);
-  }
+  // Alt goes down before Ctrl, or PoE pins the item's tooltip (see copyKeys).
+  const steps = copyKeys({ ctrl: isKeyDown(VK_CONTROL), alt: isKeyDown(VK_ALT) });
+  const keys = steps.map(([key, up]) => [...KEYS[key], up] as const);
   const buffer = Buffer.alloc(INPUT_SIZE * keys.length);
   keys.forEach(([vk, scan, up], i) => {
     const at = i * INPUT_SIZE;

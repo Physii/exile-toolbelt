@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { categoriesFor, matchRows, parseItem, tradeUrl, wikiUrl } from '../src/shared/item.ts';
-import { itemKeyCode } from '../src/shared/hotkey.ts';
+import { copyKeys, itemKeyCode } from '../src/shared/hotkey.ts';
 import type { Category, Row } from '../src/shared/types.ts';
 
 const item = (...lines: string[]) => parseItem(lines.join('\r\n'))!;
@@ -194,4 +194,22 @@ test('Vaal Aspects are told apart by name, and an unidentified one shows each it
   const watcher = item('Item Class: Jewels', 'Rarity: Unique', 'Prismatic Jewel', '--------', 'Unidentified');
   assert.deepEqual(matchRows(watcher, rows).exact.map((r) => r.name), ['Watcher\'s Eye']);
   assert.deepEqual(matchRows(item('Item Class: Jewels', 'Rarity: Unique', 'Cobalt Jewel', '--------', 'Unidentified'), rows), { exact: [], other: [] });
+});
+
+test('copying presses Alt before Ctrl, so PoE never pins the tooltip', () => {
+  const steps = (ctrl: boolean, alt: boolean) => copyKeys({ ctrl, alt }).map(([k, up]) => `${k}${up ? '↑' : '↓'}`).join(' ');
+  // Pinning happens when Alt goes down while Ctrl is down.
+  const pins = (ctrl: boolean, alt: boolean) => {
+    const down = new Set(ctrl ? ['ctrl'] : []);
+    for (const [k, up] of copyKeys({ ctrl, alt })) {
+      if (k === 'alt' && !up && !alt && down.has('ctrl')) return true;
+      if (up) down.delete(k); else down.add(k);
+    }
+    return false;
+  };
+  assert.equal(steps(false, false), 'alt↓ ctrl↓ c↓ c↑ ctrl↑ alt↑'); // F-keys
+  assert.equal(steps(true, false), 'ctrl↑ alt↓ ctrl↓ c↓ c↑ alt↑'); // Ctrl+D: Ctrl is still held at the end
+  assert.equal(steps(false, true), 'ctrl↓ c↓ c↑ ctrl↑'); // Alt+D
+  assert.equal(steps(true, true), 'c↓ c↑');
+  for (const [ctrl, alt] of [[false, false], [true, false], [false, true], [true, true]]) assert.equal(pins(ctrl, alt), false);
 });

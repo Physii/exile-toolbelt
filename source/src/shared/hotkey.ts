@@ -12,3 +12,24 @@ export function itemKeyCode(accelerator: string): number | undefined {
   if (!/^[A-Z0-9]$/.test(key) || !parts.length || key === 'C') return undefined;
   return key.charCodeAt(0);
 }
+
+export type KeyName = 'ctrl' | 'alt' | 'c';
+/** One key going down or up. */
+export type KeyStep = [key: KeyName, up: boolean];
+
+/**
+ * The key presses for Ctrl+Alt+C, which copies an item with each mod's tier and roll range.
+ * PoE pins the item's tooltip when Alt goes down while Ctrl is held ("Pin Popups"), but not the other way round,
+ * so Alt always goes down first. If Ctrl is already held for the hotkey, it's let go for a moment, then held again
+ * and left down, as the player is still holding it. A key the player is holding is never let go of at the end.
+ */
+export function copyKeys(held: { ctrl: boolean; alt: boolean }): KeyStep[] {
+  const steps: KeyStep[] = [];
+  if (held.ctrl && !held.alt) steps.push(['ctrl', true]);
+  if (!held.alt) steps.push(['alt', false]);
+  if (!held.ctrl || !held.alt) steps.push(['ctrl', false]);
+  steps.push(['c', false], ['c', true]);
+  if (!held.ctrl) steps.push(['ctrl', true]);
+  if (!held.alt) steps.push(['alt', true]);
+  return steps;
+}
