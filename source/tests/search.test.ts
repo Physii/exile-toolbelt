@@ -236,3 +236,22 @@ test('searches captured beasts by kind', () => {
   }
   assert.equal(data.beasts.length, 51);
 });
+
+test('maps can be searched by what they drop', () => {
+  // A Covens listing, December 2026
+  const map = build(text('Item Class: Maps', 'Rarity: Rare', 'Insane Carving', 'Nightmare Map', '--------',
+    'Atlas Drops: +78% (augmented)', 'Item Rarity: +116% (augmented)', 'Monster Pack Size: +32% (augmented)',
+    'More Maps: +70% (augmented)', 'More Currency: +47% (augmented)', 'More Threads: +95% (augmented)', '--------',
+    'Item Level: 84', '--------', 'Monster Level: 83', '--------', '39% increased Monster Damage', '--------',
+    'Travel to a Map of this tier or lower by using this in a personal Map Device. Maps can only be used once.'))!;
+  const [similar, base] = map.presets;
+  assert.deepEqual(similar.filters.filter((f) => !f.chip).map((f) => [f.label, f.on]), [
+    ['Atlas Drops: 78%', true], ['More Currency: 47%', true], ['More Threads: 95%', true], ['More Maps: 70%', true],
+    ['Item Rarity: 116%', false], ['Monster Pack Size: 32%', false], ['39% increased Monster Damage', false]]);
+  const q = query(similar);
+  assert.deepEqual(q.filters.map_filters.filters, { map_bonus: { min: 78 } });
+  assert.deepEqual(q.stats[0].filters, [{ id: 'pseudo.pseudo_map_more_currency_drops', value: { min: 47 } },
+    { id: 'pseudo.pseudo_map_more_scarab_drops', value: { min: 95 } }, { id: 'pseudo.pseudo_map_more_map_drops', value: { min: 70 } }]);
+  // The base item search shows them too, unticked.
+  assert.ok(base.filters.some((f) => f.label === 'Atlas Drops: 78%' && !f.on));
+});

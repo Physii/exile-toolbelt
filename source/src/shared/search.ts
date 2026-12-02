@@ -83,6 +83,28 @@ function properties(text: string, category?: string): Filter[] {
       ...add('Elemental DPS', elemental, ['weapon_filters', 'edps'], worked),
     ];
   }
+  if (category === 'Map') {
+    // Written like "Atlas Drops: +61% (augmented)". Drops are what a map is bought for, so those start ticked.
+    const percent = (name: string) => parseFloat((field(name) ?? '').replace('+', '')) || 0;
+    const map = (name: string, on: boolean, where: { path?: [string, string]; id?: string }) => {
+      const value = percent(name);
+      return value > 0 ? [{
+        label: `${name}: ${value}%`, tags: [], on, min: value,
+        ...(where.path ? { path: where.path } : { ids: [where.id!] }),
+      }] : [];
+    };
+    return [
+      ...map('Atlas Drops', true, { path: ['map_filters', 'map_bonus'] }),
+      ...map('Item Quantity', true, { path: ['map_filters', 'map_iiq'] }),
+      ...map('More Currency', true, { id: 'pseudo.pseudo_map_more_currency_drops' }),
+      ...map('More Threads', true, { id: 'pseudo.pseudo_map_more_scarab_drops' }),
+      ...map('More Scarabs', true, { id: 'pseudo.pseudo_map_more_scarab_drops' }),
+      ...map('More Maps', true, { id: 'pseudo.pseudo_map_more_map_drops' }),
+      ...map('More Divination Cards', true, { id: 'pseudo.pseudo_map_more_card_drops' }),
+      ...map('Item Rarity', false, { path: ['map_filters', 'map_iir'] }),
+      ...map('Monster Pack Size', false, { path: ['map_filters', 'map_packsize'] }),
+    ];
+  }
   return [];
 }
 
@@ -252,7 +274,9 @@ export function searchBuilder(data: TradeData) {
     const similar: SearchPreset = {
       name: 'Similar items', rarity: 'nonunique',
       ...(categoryId ? { category: categoryId, categoryName: category } : { type: base }),
-      filters: [...about({ itemLevel: isCluster }), ...rows.map((r) => r.filter), ...props, ...sums].sort(extrasLast),
+      // On maps, what drops matters more than the mods.
+      filters: [...about({ itemLevel: isCluster }), ...(isMap ? [...props, ...rows.map((r) => r.filter)] : [...rows.map((r) => r.filter), ...props]), ...sums]
+        .sort(extrasLast),
     };
     // For crafting: the base itself, with only the mods that crafting keeps.
     const kept = rows.filter(({ mod }) => ['implicit', 'fractured', 'enchant'].includes(mod.type)).map(({ filter, mod }): Filter => ({
@@ -261,7 +285,7 @@ export function searchBuilder(data: TradeData) {
     }));
     const crafting: SearchPreset = {
       name: 'Base item', type: base, rarity: 'nonunique',
-      filters: [...about({ itemLevel: true, influence: true }), ...kept],
+      filters: [...about({ itemLevel: true, influence: true }), ...kept, ...(isMap ? props.map((f) => ({ ...f, on: false })) : [])],
     };
     const hasMods = item.identified && found.some((m) => m.type === 'explicit' || m.type === 'crafted' || m.type === 'fractured');
     return { presets: hasMods ? [similar, crafting] : [crafting], unknown };
