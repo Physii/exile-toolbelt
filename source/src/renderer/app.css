@@ -194,6 +194,11 @@ svg { vertical-align: middle; }
 .card li .pick { display: flex; flex: 1; justify-content: space-between; gap: 12px; margin: 0 -8px; padding: 2px 8px; background: none; font-weight: 400; text-align: left; }
 .card li .pick:hover:not(:disabled) { background: var(--hover); }
 .card li .pick[aria-pressed=true] { background: var(--accent-soft); color: var(--accent); }
+.card ul.uniques { max-height: 300px; overflow-y: auto; margin-right: -8px; padding-right: 8px; }
+.card ul.uniques li { align-items: center; }
+.card ul.uniques li span:first-child { display: flex; align-items: center; gap: 8px; }
+.card ul.uniques img { width: 32px; height: 32px; object-fit: contain; flex: none; }
+.card ul.uniques .pick { align-items: center; }
 .actions { display: flex; gap: 8px; margin-top: 14px; }
 
 #popup { height: 100%; overflow: auto; padding: 12px 16px 14px; border: 1px solid var(--raised); }

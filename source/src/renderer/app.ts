@@ -58,11 +58,14 @@ function checkCard(r: CheckResult, onClose?: () => void, pick?: UniquePick): HTM
         : 'No price for this exact version. These are the closest:'));
   }
 
-  const variants = [...(r.exact.length > 1 ? r.exact : []), ...r.other].slice(0, 6);
+  // An unidentified unique lists every unique on its base with its art, so it can be matched to the item by eye.
+  const variants = [...(r.exact.length > 1 ? r.exact : []), ...r.other].slice(0, isUnknownUnique ? undefined : 6);
   if (variants.length) {
     const label = (v: Row) => (isUnknownUnique ? v.name : v.detail) || v.name;
-    card.append(el('ul', {}, ...variants.map((v) => {
-      const parts = [el('span', {}, label(v)), el('span', {}, priceText(v.chaos, r.divineInChaos))];
+    card.append(el('ul', { class: isUnknownUnique ? 'uniques' : undefined }, ...variants.map((v) => {
+      const name = el('span', {}, label(v));
+      if (isUnknownUnique && v.icon) name.prepend(el('img', { attrs: { src: v.icon, alt: '', loading: 'lazy' } }));
+      const parts = [name, el('span', {}, priceText(v.chaos, r.divineInChaos))];
       if (!isUnknownUnique || !pick || r.exact.length) return el('li', {}, ...parts);
       // Pressing the chosen one again goes back to searching for unidentified ones.
       const chosen = pick.chosen === v.name;

@@ -250,6 +250,27 @@ async function main() {
   assert.equal((await picks())[0], 'Cooperation:false');
   console.log('ok: an unidentified Vaal Aspect lists the four uniques, and picking one searches for it by name');
 
+  // An Onyx Amulet has 19 uniques in Covens. Every one is listed with its art, down to the 1c Carnage Heart.
+  const onyxText = ['Item Class: Amulets', 'Rarity: Unique', 'Onyx Amulet', '--------', 'Item Level: 84', '--------',
+    '+16 to all Attributes (implicit)', '--------', 'Unidentified'].join('\r\n');
+  const onyx = { ...aspect, itemClass: 'Amulets', name: 'Onyx Amulet', baseType: 'Onyx Amulet', itemLevel: 84 };
+  const art = 'https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQW11bGV0cy9BbXVsZXQzNyIsInciOjEsImgiOjEsInNjYWxlIjoxfV0/451ac32a56/Amulet37.png';
+  const nineteen = Array.from({ length: 18 }, (_, i) => ({ name: `Amulet ${i + 1}`, chaos: 100 - i, icon: art, detail: 'Onyx Amulet' }))
+    .concat({ name: 'Carnage Heart', chaos: 1, icon: art, detail: 'Onyx Amulet' });
+  await send({ id: 6, item: onyx, search: build(onyxText), league: 'Covens', exact: [], other: nineteen, divineInChaos: 174, ...links,
+    message: 'It\'s unidentified, so it could be any of these 19.' });
+  const onyxPicks = await picks();
+  assert.equal(onyxPicks.length, 19);
+  assert.equal(onyxPicks.at(-1), 'Carnage Heart:false');
+  const loaded = () => run(`[...document.querySelectorAll('.card ul.uniques img')].every((i) => i.complete && i.naturalWidth > 0)`);
+  for (let i = 0; i < 50 && !await loaded(); i++) await sleep(100);
+  assert.ok(await loaded(), 'The unique art did not load');
+  assert.equal(await run(`document.querySelectorAll('.card ul.uniques img').length`), 19);
+  // The list scrolls rather than pushing the search off the panel.
+  assert.ok(await run(`(() => { const u = document.querySelector('.card ul.uniques'); return u.scrollHeight > u.clientHeight; })()`));
+  await shot('panel-onyx');
+  console.log('ok: an unidentified Onyx Amulet lists all 19 uniques with their art, Carnage Heart included');
+
   assert.deepEqual(problems, []);
   console.log('Price panel test passed');
 }
