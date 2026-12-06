@@ -32,7 +32,7 @@ const craft = site('localhost', 'craft');
 const notes = site('127.0.0.1', 'notes');
 fs.writeFileSync(path.join(profile, 'settings.json'), JSON.stringify({
   version: 4, serverUrl: 'http://127.0.0.1:1', hotkeys: // an old price server, which must be ignored
-    { panel: '', check: '', wiki: '' },
+    { panel: '', check: '', wiki: '', bar: '' },
   opacity: 0.96, notes: 'notes from an older version', regexes: [{ name: 'Old search', text: '"six links"' }],
   links: [{ name: 'Craft', text: craft }, { name: 'Notes', text: notes }],
 }));
