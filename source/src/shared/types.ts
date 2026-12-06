@@ -157,6 +157,8 @@ export interface Api {
   getSettings(): Promise<SettingsState>;
   saveSettings(patch: SettingsPatch): Promise<SettingsState>;
   copy(text: string): Promise<void>;
+  /** Types a search into the game's open search box. */
+  pasteSearch(text: string): Promise<void>;
   /** Shows a tool, or a page that's already open, without reloading it. */
   openTool(id: string): Promise<void>;
   /** Opens a link in a lookup page, leaving every tool's page alone. */

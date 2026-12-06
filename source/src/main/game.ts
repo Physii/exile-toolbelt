@@ -1,5 +1,6 @@
 // The only code that deals with the PoE window. It reads the title of the focused window and, when an item
-// hotkey is pressed, sends one copy (Ctrl+Alt+C). It also reads where the window is, and whether the mouse or Esc
+// hotkey is pressed, sends one copy (Ctrl+Alt+C). When Paste in game is clicked, it types a search into the game's
+// open search box (Ctrl+F, Ctrl+V, Enter), as Awakened PoE Trade's stash search does. It also reads where the window is, and whether the mouse or Esc
 // was pressed so the price panel can close. It never opens the game's process, memory or files.
 import koffi from 'koffi';
 import { copyKeys } from '../shared/hotkey.ts';
@@ -62,11 +63,18 @@ export function pressedSinceLastCall(): { click: boolean; escape: boolean } {
 
 export const isKeyDown = (vk: number): boolean => GetAsyncKeyState(vk) < 0;
 
-const KEYS = { ctrl: [VK_CONTROL, 0x1d], alt: [VK_ALT, 0x38], c: [VK_C, 0x2e] } as const;
+const KEYS = {
+  ctrl: [VK_CONTROL, 0x1d], alt: [VK_ALT, 0x38], c: [VK_C, 0x2e], f: [0x46, 0x21], v: [0x56, 0x2f], enter: [0x0d, 0x1c],
+} as const;
+type Key = keyof typeof KEYS;
 
 function sendCopy(): boolean {
   // Alt goes down before Ctrl, or PoE pins the item's tooltip (see copyKeys).
-  const steps = copyKeys({ ctrl: isKeyDown(VK_CONTROL), alt: isKeyDown(VK_ALT) });
+  return sendKeys(copyKeys({ ctrl: isKeyDown(VK_CONTROL), alt: isKeyDown(VK_ALT) }));
+}
+
+/** Presses and releases keys in this order: [key, released]. */
+function sendKeys(steps: readonly (readonly [Key, boolean])[]): boolean {
   const keys = steps.map(([key, up]) => [...KEYS[key], up] as const);
   const buffer = Buffer.alloc(INPUT_SIZE * keys.length);
   keys.forEach(([vk, scan, up], i) => {
@@ -77,6 +85,25 @@ function sendCopy(): boolean {
     buffer.writeUInt32LE(up ? 2 : 0, at + 12); // KEYEVENTF_KEYUP
   });
   return SendInput(keys.length, buffer, INPUT_SIZE) === keys.length;
+}
+
+const ctrlWith = (key: Key) => [['ctrl', false], [key, false], [key, true], ['ctrl', true]] as const;
+
+/**
+ * Types the clipboard's text into PoE's open search box (stash, vendor and so on), after Toolbelt's panel is clicked:
+ * Ctrl+F selects the box and its text, Ctrl+V replaces it, and Enter hands the keyboard back to the game. These only
+ * change the search box, which is all on your PC: no action goes to GGG's servers. False if PoE couldn't be focused.
+ */
+export async function pasteInSearch(): Promise<boolean> {
+  if (!(await focusGame())) return false;
+  const held = () => [VK_SHIFT, VK_CONTROL, VK_ALT, VK_LWIN, VK_RWIN].some(isKeyDown);
+  for (let i = 0; i < 25 && held(); i++) await sleep(20);
+  if (held()) return false;
+  for (const keys of [ctrlWith('f'), ctrlWith('v'), [['enter', false], ['enter', true]] as const]) {
+    if (!isGameFocused() || !sendKeys(keys)) return false;
+    await sleep(40); // PoE reads each one before the next
+  }
+  return true;
 }
 
 /**

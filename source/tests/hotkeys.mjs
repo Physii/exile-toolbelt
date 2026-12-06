@@ -243,6 +243,35 @@ try {
   await press(ALT, Q);
   await until(panelShown, 'Alt+Q to bring it back');
   console.log('ok: with the setting on, going back to the game hides the panel, and Alt+Q brings it back');
+
+  // Paste in game: types a search into the game's search box, then puts the old clipboard back.
+  await panel.run('window.toolbelt.copy("my old clipboard")');
+  await panel.run(`document.querySelector('[data-tab=regex]').click()`);
+  await panel.run(`[...document.querySelectorAll('#regex-targets button')].find((b) => b.textContent === 'Write your own').click()`);
+  await until(() => panel.run(`!document.getElementById('regex-builder').hidden`), 'a new search');
+  await panel.run(`(() => { const t = document.getElementById('regex-extra'); t.value = '"tier 16"'; t.dispatchEvent(new Event('input')); })()`);
+  await until(() => panel.run(`!!document.querySelector('#regex-results button.primary')`), 'the Paste in game button');
+  assert.equal(await panel.run(`document.querySelector('#regex-results button.primary').textContent`), 'Paste in game');
+  await panel.run(`document.querySelector('#regex-results button.primary').click()`);
+  const searchLog = () => (fs.existsSync(file('search.log')) ? fs.readFileSync(file('search.log'), 'utf8').trim().split(/\r?\n/) : []);
+  await until(() => searchLog().length >= 3, 'the search to be typed');
+  assert.deepEqual(searchLog(), ['find', 'paste "tier 16"', 'enter']);
+  assert.ok(focused(), 'The game should have focus after pasting');
+  assert.ok(!await panelShown(), 'The panel should hide to paste');
+  await sleep(800);
+  const restored = execFileSync('powershell', ['-NoProfile', '-Command', 'Get-Clipboard'], { encoding: 'utf8' }).trim();
+  assert.equal(restored, 'my old clipboard');
+  console.log('ok: Paste in game hides the panel and types Ctrl+F, the search, Enter into the game, then puts the clipboard back');
+
+  // Without the game, it says so and the panel comes back.
+  await press(ALT, Q);
+  await until(panelShown, 'the panel');
+  fs.writeFileSync(file('quit.txt'), '');
+  await new Promise((r) => { fake.on('exit', r); setTimeout(r, 8000); });
+  await panel.run(`document.querySelector('#regex-results button.primary').click()`);
+  await until(async () => /Couldn't reach Path of Exile/.test(await panel.run(`document.getElementById('regex-status').textContent`)), 'the warning');
+  assert.ok(await panelShown());
+  console.log('ok: with no game open, it says so and the panel stays');
   console.log('Hotkey test passed');
 } catch (err) {
   failed = true;

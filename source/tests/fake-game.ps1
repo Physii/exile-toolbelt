@@ -1,5 +1,6 @@
 # A stand-in for the PoE window (same class and title), used by tests/hotkeys.mjs.
 # On Ctrl+C or Ctrl+Alt+C it copies the text in item.txt, or does nothing if that file is empty, like hovering nothing in game.
+# It logs Ctrl+F, Ctrl+V (with the clipboard's text) and Enter in search.log, like typing in a stash search.
 # It logs every copy, and puts your clipboard (text, image or files) back when it closes.
 param([Parameter(Mandatory)][string]$Dir)
 Add-Type -ReferencedAssemblies System.Windows.Forms, System.Drawing -TypeDefinition @"
@@ -21,6 +22,14 @@ public static class FakeGame {
       File.AppendAllText(Path.Combine(dir, "copies.log"), GetKeyState(0x12) < 0 ? "copy with Alt\n" : "copy\n");
       string item = File.ReadAllText(Path.Combine(dir, "item.txt"));
       if (item.Length > 0) Clipboard.SetText(item);
+      return IntPtr.Zero;
+    }
+    if (m == 0x100 && GetKeyState(0x11) < 0 && ((int)w == 0x46 || (int)w == 0x56)) {
+      File.AppendAllText(Path.Combine(dir, "search.log"), (int)w == 0x46 ? "find\n" : "paste " + (Clipboard.ContainsText() ? Clipboard.GetText() : "") + "\n");
+      return IntPtr.Zero;
+    }
+    if (m == 0x100 && (int)w == 0x0D) {
+      File.AppendAllText(Path.Combine(dir, "search.log"), "enter\n");
       return IntPtr.Zero;
     }
     return DefWindowProcW(h, m, w, l);

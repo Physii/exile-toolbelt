@@ -10,13 +10,13 @@ import path from 'node:path';
 import { itemKeyCode } from '../shared/hotkey.ts';
 import { parseItem, TRADE, wikiUrl } from '../shared/item.ts';
 import { searchBuilder, searchUrl } from '../shared/search.ts';
-import { EXAMPLES, FOLDERS, newState, saveState } from '../shared/regex.ts';
+import { EXAMPLES, FOLDERS, MAX_SEARCH, newState, saveState } from '../shared/regex.ts';
 import { isWebUrl } from '../shared/tools.ts';
 import type {
   CheckResult, LibraryKind, ListingsRequest, Rect, SearchForm, SettingsPatch, SettingsState, ToolAction,
 } from '../shared/types.ts';
 import {
-  copyHoveredItem, focusGame, gameBounds, isGameFocused, isKeyDown, pressedSinceLastCall,
+  copyHoveredItem, focusGame, gameBounds, isGameFocused, isKeyDown, pasteInSearch, pressedSinceLastCall,
 } from './game.ts';
 import { catalog, checkItem, prices, resolveLeague } from './market.ts';
 import { createLibrary, type LibraryOptions } from './library.ts';
@@ -339,6 +339,20 @@ function registerIpc() {
     return state();
   });
   handle('copy', (_e, text: string) => clipboard.writeText(text));
+  handle('paste-search', async (_e, text: string) => {
+    text = String(text);
+    if (!text || text.length > MAX_SEARCH || /[\r\n]/.test(text)) throw new Error(`A search has to be one line of ${MAX_SEARCH} characters or fewer.`);
+    const before = await clipboard.readText();
+    clipboard.writeText(text);
+    hideWindow(panel);
+    const pasted = await pasteInSearch();
+    // Put back what was on the clipboard, unless something else has been copied since.
+    setTimeout(async () => { if (before && (await clipboard.readText()) === text) clipboard.writeText(before); }, 500);
+    if (!pasted) {
+      showPanel();
+      throw new Error('Couldn\'t reach Path of Exile. Have it open with your stash or a vendor showing, then try again. The search is on the clipboard too.');
+    }
+  });
   const inTools = (e: Electron.IpcMainInvokeEvent, open: () => void) => {
     open();
     if (e.sender === popup.webContents) {

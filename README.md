@@ -22,7 +22,7 @@ download updates and install them when Toolbelt closes. Your settings, notes and
   your item, then search live listings. No sign-in needed.
 - **Market:** poe.ninja prices, with 7-day trends, a heatmap and a watchlist.
 - **Search builder:** make stash and vendor searches for maps, gear, beasts, gems, currency and more, then save them in
-  folders.
+  folders. With your stash or a vendor open, **Paste in game** types a search straight into its search box.
 - **Notes:** keep notes in folders, saved as ordinary Markdown files.
 - **Tools:** the trade site, wiki, Craft of Exile, PoEDB, poe.ninja and any sites you add. Each one keeps its place when
   you switch. An ad blocker covers every site except GGG's.

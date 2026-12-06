@@ -42,6 +42,20 @@ export async function copyFrom(button: HTMLButtonElement, text: string) {
   setTimeout(() => { button.textContent = label; button.disabled = false; }, 1000);
 }
 
+/** Pastes a search into the game's open search box, and says what went wrong in the given status line. */
+export async function pasteFrom(button: HTMLButtonElement, text: string, status: string) {
+  const label = button.textContent;
+  button.disabled = true;
+  try {
+    await api.pasteSearch(text);
+    note(status, '');
+    button.textContent = 'Pasted';
+  } catch (err) {
+    note(status, errorText(err), true);
+  }
+  setTimeout(() => { button.textContent = label; button.disabled = false; }, 1000);
+}
+
 const ICONS = {
   close: 'M4 4l8 8M12 4l-8 8',
   back: 'M10 3.5L5.5 8l4.5 4.5',

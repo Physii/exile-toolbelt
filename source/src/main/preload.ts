@@ -12,6 +12,7 @@ const api: Api = {
   getSettings: () => ipcRenderer.invoke('get-settings'),
   saveSettings: (patch) => ipcRenderer.invoke('save-settings', patch),
   copy: (text) => ipcRenderer.invoke('copy', text),
+  pasteSearch: (text) => ipcRenderer.invoke('paste-search', text),
   openTool: (id) => ipcRenderer.invoke('open-tool', id),
   lookUp: (url) => ipcRenderer.invoke('look-up', url),
   closeTool: (id) => ipcRenderer.invoke('close-tool', id),

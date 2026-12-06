@@ -4,8 +4,10 @@ import {
   buildRegex, FOLDERS, labelOf, MAX_SEARCH, newState, readState, saveState, TARGETS, wouldMatch,
   type RegexData, type RegexFilter, type RegexOption, type RegexPool, type RegexState,
 } from '../shared/regex.ts';
-import { $, api, copyFrom, el, errorText, priceText } from './dom.ts';
+import { $, api, copyFrom, el, errorText, pasteFrom, priceText } from './dom.ts';
 import { setupLibrary, type Library } from './library.ts';
+
+const PASTE_TITLE = 'Types this into the search box of your open stash or vendor in game';
 
 /** Returns a function that picks up changes made outside Toolbelt. */
 export function setupRegex(): () => void {
@@ -55,12 +57,13 @@ export function setupRegex(): () => void {
     const tooLong = searches.some((s) => s.length > MAX_SEARCH);
     results.replaceChildren(
       ...searches.map((text, i) => {
-        const button: HTMLButtonElement = el('button', { class: 'primary', onclick: () => void copyFrom(button, text) }, 'Copy');
-        button.disabled = text.length > MAX_SEARCH;
+        const paste: HTMLButtonElement = el('button', { class: 'primary', title: PASTE_TITLE, onclick: () => void pasteFrom(paste, text, 'regex-status') }, 'Paste in game');
+        const copy: HTMLButtonElement = el('button', { onclick: () => void copyFrom(copy, text) }, 'Copy');
+        paste.disabled = copy.disabled = text.length > MAX_SEARCH;
         return el('div', { class: 'regex-result' },
           el('div', {}, el('code', {}, text),
-            el('span', { class: button.disabled ? 'note error' : 'note' },
-              `${searches.length > 1 ? `Search ${i + 1} of ${searches.length}. ` : ''}${text.length} of ${MAX_SEARCH} characters`)), button);
+            el('span', { class: paste.disabled ? 'note error' : 'note' },
+              `${searches.length > 1 ? `Search ${i + 1} of ${searches.length}. ` : ''}${text.length} of ${MAX_SEARCH} characters`)), paste, copy);
       }),
       ...(!searches.length && !isWaiting ? [el('p', { class: 'note' }, state.target === 'custom'
         ? 'Type your search below.' : 'Pick something below, and the search appears here.')] : []),
@@ -260,15 +263,16 @@ export function setupRegex(): () => void {
       const result = saved && data ? buildRegex(saved, data) : undefined;
       const text = result?.searches[0] ?? '';
       const canCopy = result?.searches.length === 1 && text.length <= MAX_SEARCH && !result.problems.length;
-      const button: HTMLButtonElement = canCopy ? el('button', { onclick: () => void copyFrom(button, text) }, 'Copy')
-        : el('button', { onclick: () => void library.select(path) }, 'Open');
+      const paste: HTMLButtonElement = el('button', { class: 'primary', title: PASTE_TITLE, onclick: () => void pasteFrom(paste, text, 'regex-status') }, 'Paste in game');
+      const copy: HTMLButtonElement = el('button', { onclick: () => void copyFrom(copy, text) }, 'Copy');
+      const buttons = canCopy ? [paste, copy] : [el('button', { onclick: () => void library.select(path) }, 'Open')];
       const folder = parentOf(path);
       return el('li', {},
         el('div', {}, el('button', { class: 'plain', onclick: () => void library.select(path) }, nameOf(path, false)),
           folder && el('span', { class: 'note' }, folder.replaceAll('/', ' / ')),
           el('small', {}, !saved ? 'Can\'t be read' : result && !text ? 'Nothing picked yet'
             : (result?.searches.length ?? 0) > 1 ? `${result!.searches.length} searches` : text)),
-        button);
+        ...buttons);
     }));
   }
 

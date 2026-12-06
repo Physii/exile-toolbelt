@@ -26,7 +26,10 @@ Run every command below in this folder.
 
 - **GGG** (https://www.pathofexile.com/developer/docs): never touches the game's process, memory or files. Each press
   of an item hotkey sends one Ctrl+Alt+C (one action) and reads the clipboard at most once. Holding the key doesn't
-  repeat it. No price popups on hover: copying or reading the screen without a key press is not allowed. 
+  repeat it. No price popups on hover: copying or reading the screen without a key press is not allowed.
+  **Paste in game** (Regex tab) is the only other input: one click on it puts the search on the clipboard, focuses the
+  game and presses Ctrl+F, Ctrl+V, Enter, as Awakened PoE Trade's stash search does. That only types in the game's
+  search box, which stays on the PC, then puts the old clipboard back. It never runs on its own or from a hotkey.
 - **Live listings** (`src/main/trade-api.ts`) use the web API behind GGG's trade site, as Awakened PoE Trade does.
   **GGG doesn't document this API for apps.** Its rules forbid reverse-engineering
   undocumented endpoints, and say breaking its rules can get accounts terminated, including users' accounts. The price
