@@ -456,7 +456,7 @@ function registerIpc() {
   });
   handle('bar-size', (e, width: number, height: number) => {
     if (e.sender !== bar.webContents || !(width > 0 && height > 0)) return;
-    barSize = { width: Math.ceil(Math.min(width, 900)), height: Math.ceil(Math.min(height, 900)) };
+    barSize = { width: Math.ceil(Math.min(width, 900)), height: Math.ceil(height) }; // placeBar keeps it on screen
     if (bar.isVisible()) placeBar();
   });
   handle('search-listings', (_e, request: ListingsRequest) => searchListings(request));

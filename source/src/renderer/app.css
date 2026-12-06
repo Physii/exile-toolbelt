@@ -103,7 +103,6 @@ section.on { display: flex; }
 .col { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
 .pad { flex: 1; min-width: 0; padding: 20px 24px; }
 .scroll { flex: 1; min-height: 0; overflow: auto; }
-.split { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; align-content: start; }
 .bar { display: flex; align-items: center; gap: 10px; padding: 12px 16px 0; }
 .bar input[type=search] { flex: 1; min-width: 0; }
 .note { color: var(--muted); font-size: 15px; }
@@ -175,10 +174,8 @@ svg { vertical-align: middle; }
 }
 #tip b { display: block; }
 
-/* ---- Price check, in its tab and in the in-game price panel ---- */
+/* ---- Price check, in the in-game price panel ---- */
 
-#check-form { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
-#check-text { width: 100%; height: 320px; resize: vertical; }
 .card { display: flow-root; --rarity: var(--ink); }
 .r-unique { --rarity: var(--unique); } .r-rare { --rarity: var(--rare); } .r-magic { --rarity: var(--magic); }
 .r-gem { --rarity: var(--gem); } .r-currency { --rarity: var(--currency); }
@@ -204,35 +201,39 @@ svg { vertical-align: middle; }
 /* ---- Quick bar (Alt+R), over the game ---- */
 
 body:has(> #bar:not([hidden])) { height: auto; background: none; }
-#bar { display: inline-flex; flex-direction: column; width: max-content; max-width: 900px; border: 1px solid var(--raised); background: var(--bg); }
+/* It fits its content, and the window follows (bar-size). Past the screen's height, the list or editor scrolls. */
+#bar { display: inline-flex; flex-direction: column; width: max-content; max-width: 900px; max-height: var(--bar-max, 900px); border: 1px solid var(--raised); background: var(--bg); }
+#bar > * { flex: none; }
 #bar .grip { display: grid; place-items: center; width: 24px; align-self: stretch; color: var(--muted); cursor: move; -webkit-app-region: drag; }
 #bar .grip .icon { stroke-width: 2.6; }
 .bar-row { display: flex; align-items: center; gap: 3px; padding: 3px 3px 3px 0; }
 .bar-row button { padding: 3px 10px; }
 .bar-row button.group[aria-expanded=true] { background: var(--accent-soft); color: var(--accent); }
 .bar-row button[aria-label]:has(> .icon) { width: 28px; min-height: 28px; }
-.bar-menu { list-style: none; margin: 0; padding: 4px; display: grid; gap: 2px; border-top: 1px solid var(--raised); background: var(--side); }
+#bar > .bar-menu, #bar > .bar-edit { flex: 0 1 auto; min-height: 0; }
+.bar-menu { list-style: none; margin: 0; padding: 4px; display: grid; gap: 2px; overflow: auto; border-top: 1px solid var(--raised); background: var(--side); }
 .bar-menu button { width: 100%; text-align: left; background: none; padding: 4px 10px; }
 .bar-menu button:hover:not(:disabled) { background: var(--hover); }
 .bar-menu .note { padding: 4px 10px; }
 #bar-status { max-width: 420px; padding: 0 10px; }
 #bar-status:not(:empty) { padding-block: 4px 6px; }
 #bar-status.error, .bar-edit .note.error { color: var(--down); }
-#bar.editing { width: 520px; }
-.bar-edit { display: flex; flex-direction: column; gap: 8px; max-height: 620px; padding: 0 12px 12px 0; }
+#bar.editing { min-width: 520px; }
+.bar-edit { display: flex; flex-direction: column; gap: 8px; padding: 0 12px 12px 0; }
 .edit-head { display: flex; align-items: center; gap: 8px; padding-top: 8px; }
 .edit-head h2 { flex: 1; margin: 0; }
-.bar-edit > .note { padding-left: 24px; }
-.edit-groups { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; min-height: 0; overflow: auto; padding-left: 24px; }
-.edit-group { align-self: stretch; display: grid; gap: 6px; padding: 8px; border-radius: 8px; background: var(--side); }
+.bar-edit > .note { padding-left: 24px; contain: inline-size; } /* wraps to the editor's width instead of widening it */
+.edit-groups { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; min-height: 0; overflow: auto; scrollbar-gutter: stable; padding-left: 24px; }
+.edit-group { flex: none; align-self: stretch; display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 8px; border-radius: 8px; background: var(--side); }
 .edit-group > .edit-row:first-child input { font-weight: 700; }
-.edit-group ul { list-style: none; margin: 0; padding: 0 0 0 12px; display: grid; gap: 4px; }
+.edit-group ul { list-style: none; margin: 0; padding: 0 0 0 12px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }
 .edit-group li > .note { display: block; padding: 2px 0 0 4px; }
 .edit-row { display: flex; align-items: center; gap: 4px; }
 .edit-row input { min-width: 0; flex: 1; padding: 3px 8px; }
-.edit-row input.search-text { flex: 2.2; font-family: Consolas, monospace; font-size: 14px; }
-.edit-row button.plain { width: 26px; min-height: 26px; }
-.edit-row select { flex: 1; min-width: 0; }
+.edit-group li .edit-row > input:first-child { flex: 0 0 170px; }
+.edit-row input.search-text { flex: 1 1 auto; min-width: 200px; field-sizing: content; font-family: Consolas, monospace; font-size: 14px; } /* as wide as the longest search */
+.edit-row button.plain { flex: none; width: 26px; min-height: 26px; }
+.edit-row select { flex: 1; min-width: 0; contain: inline-size; }
 .add-bar { width: 190px; flex: none; }
 
 #popup { height: 100%; overflow: auto; padding: 12px 16px 14px; border: 1px solid var(--raised); }

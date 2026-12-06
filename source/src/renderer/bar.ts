@@ -203,6 +203,7 @@ export async function setupBar() {
     const focused = document.activeElement as HTMLElement | null;
     const focusLabel = focused?.getAttribute('aria-label');
     root.className = editing ? 'editing' : '';
+    root.style.setProperty('--bar-max', `${screen.availHeight - 16}px`); // the screen it's on, less the taskbar
     root.replaceChildren(...(editing ? [editor()] : [bar(), menu()].filter((n): n is HTMLElement => !!n)),
       el('p', { class: 'note', attrs: { id: STATUS, role: 'status' } }));
     if (focusLabel) root.querySelector<HTMLElement>(`[aria-label="${CSS.escape(focusLabel)}"]`)?.focus();

@@ -66,12 +66,12 @@ let failed = false;
 try {
   const page = await connect((t) => t.url.endsWith('#panel'));
   const click = (selector) => page.run(`document.querySelector(${JSON.stringify(selector)}).click()`);
-  const check = async (lines, name) => {
-    await page.run(`document.getElementById('check-text').value = ${JSON.stringify(lines.join('\n'))}`);
-    await click('#check-form button');
-    await page.until('!!document.querySelector("#check-out .card")', name);
-    console.log(`${name}:`, (await page.run('document.getElementById("check-out").innerText')).replace(/\n+/g, ' | '));
-    await page.shot(name);
+  /** Prices an item the way Ctrl+D does in game. The price panel itself is tested by price-panel.mjs. */
+  const check = async (lines, name, priced = true) => {
+    const r = await page.run(`window.toolbelt.checkText(${JSON.stringify(lines.join('\n'))})`);
+    const top = r.exact?.[0] ?? r.other?.[0];
+    console.log(`${name}:`, r.item?.name ?? r.message ?? 'not an item', top ? `| ${top.name} ${top.chaos ?? ''}c` : '');
+    if (priced !== !!r.item) throw new Error(`${name}: expected ${priced ? 'an item' : 'no item'}`);
   };
 
   await page.until('document.querySelectorAll("#market-out tbody tr").length > 10', 'market prices');
@@ -86,11 +86,10 @@ try {
   await page.until('document.querySelectorAll("#market-out tbody tr").length === 1', 'the watchlist');
   console.log('watchlist: ok');
 
-  await click('[data-tab=check]');
   await check(['Item Class: Stackable Currency', 'Rarity: Currency', 'Divine Orb', '--------', 'Stack Size: 3/20'], 'check-currency');
   await check(['Item Class: Belts', 'Rarity: Unique', 'Headhunter', 'Leather Belt', '--------', 'Item Level: 84'], 'check-unique');
   await check(['Item Class: Rings', 'Rarity: Rare', 'Doom Coil', 'Two-Stone Ring', '--------', 'Item Level: 84'], 'check-rare');
-  await check(['not an item'], 'check-invalid');
+  await check(['not an item'], 'check-invalid', false);
 
   await click('[data-tab=regex]');
   await page.until('document.querySelectorAll("#regex-targets button").length > 20', 'the search builders');
@@ -105,7 +104,7 @@ try {
   await click('#note-new');
   await page.until('document.getElementById("note-name").value === "New note"', 'a new note');
   await page.run('document.getElementById("note-text").value = "Test"; document.getElementById("note-text").dispatchEvent(new Event("input"))');
-  await page.until('document.getElementById("notes-note").textContent === "Saved."', 'notes to save');
+  await page.until('document.getElementById("note-status").textContent === "Saved."', 'notes to save');
   console.log('notes: ok');
   await click('[data-tab=settings]');
   console.log('hotkeys:', await page.run('document.getElementById("settings-note").textContent') || 'all registered');

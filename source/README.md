@@ -85,10 +85,11 @@ Run every command below in this folder.
   and people can make them see-through in Settings, so check text over bright scenes too. Don't copy PoE's own interface. Icons are
   drawn in `src/renderer/dom.ts`. The Alegreya fonts (SIL Open Font License) are copied in by `build.mjs` with their
   licences. `static/make-icon.py` draws the app icon.
-- `npm run typecheck` checks types. `npm run smoke` opens the real app, uses each tab and saves screenshots to
+- `npm run typecheck` checks types. `npm run smoke` opens the real app, uses each tab, prices a few items as Ctrl+D would
+  (through `checkText`, which only the tests and `readme-shots` use since the Price check tab went) and saves screenshots to
   `tests/shots/`. Run both after changes: esbuild doesn't check types, and Electron 45's clipboard calls are async.
 - `npm run panel` (the price panel's page) and `npm run background` (the real app, with no hotkeys) show no windows. Nor does
-  `npm run shots`, which saves pictures of every tab except Price check. They're the only app tests that are safe to run while playing.
+  `npm run shots`, which saves pictures of every tab, the price panel and the quick bar. They're the only app tests that are safe to run while playing.
 - `npm run hotkeys` presses the real hotkeys over a stand-in PoE window. It uses the keyboard and mouse for about
   30 seconds and restores your clipboard (text, images or files) afterwards. Close PoE, Toolbelt and Awakened first.
 - `npm run readme-shots` retakes the pictures in `docs/` for the main README, from the real app with live prices and one

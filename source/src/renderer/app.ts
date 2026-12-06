@@ -18,7 +18,7 @@ async function save(patch: SettingsPatch) {
   ({ settings, failedHotkeys } = await api.saveSettings(patch));
 }
 
-// ---- Price check card, shared by the Price check tab and the in-game price panel ----
+// ---- Price check card, in the in-game price panel ----
 
 /** For an unidentified unique: which of the uniques it could be to search for. */
 interface UniquePick { chosen?: string; choose: (name?: string) => void }
@@ -756,18 +756,7 @@ function setupTools() {
   new ResizeObserver(placeTool).observe(form);
 }
 
-// ---- Price check tab, settings ----
-
-function setupCheck() {
-  $('check-form').addEventListener('submit', async (e) => {
-    e.preventDefault();
-    $('check-out').replaceChildren(el('p', { class: 'note' }, 'Checking…'));
-    const text = $<HTMLTextAreaElement>('check-text').value;
-    const result = await api.checkText(text);
-    if (!result.item) result.message = 'This isn\'t an item. Copy one in game with Ctrl+C, then paste it here.';
-    $('check-out').replaceChildren(checkCard(result));
-  });
-}
+// ---- Settings ----
 
 function fillLeagues() {
   const input = $<HTMLInputElement>('set-league');
@@ -777,8 +766,7 @@ function fillLeagues() {
 }
 
 function showHotkeys() {
-  const { check, panel } = settings.hotkeys;
-  $('check-hint').textContent = check ? `Faster in game: hover an item and press ${check}. Click anywhere else to close the price.` : '';
+  const { panel } = settings.hotkeys;
   $('hide').title = panel ? `Hide (${panel})` : 'Hide';
   if (failedHotkeys.length) {
     note('settings-note', `${failedHotkeys.join(', ')} didn't work. Another app may be using it, or it isn't a valid hotkey.`, true);
@@ -893,7 +881,6 @@ async function start() {
   for (const b of document.querySelectorAll<HTMLElement>('nav button')) b.addEventListener('click', () => showTab(b.dataset.tab!));
   api.onShowTab(showTab);
   setupTools();
-  setupCheck();
   refresh.regex = setupRegex();
   refresh.notes = setupNotes();
   document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh[tab]?.(); });
