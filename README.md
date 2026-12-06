@@ -14,15 +14,28 @@ sites without leaving the game.
 Toolbelt checks GitHub for updates. Settings shows **Up to Date!**, or offers the new version. You can also have it
 download updates and install them when Toolbelt closes. Your settings, notes and saved searches are kept.
 
-![The search builder in Exile Toolbelt, with map filters and mods to want or avoid](source/docs/search-builder.png)
-
 ## What it does
 
 - **Price check:** hover over an item and press Ctrl+D. Choose which mods matter, starting from the exact numbers on
-  your item, then search live listings. No sign-in needed.
+  your item, then search live listings. No sign-in needed. Valdo maps are searched by the unique they reward.
+
+  <img src="source/docs/price-check.png" alt="Price check on a rare chest: its mods with tiers and roll ranges, ticked, and live listings cheapest first" width="420">
+
 - **Market:** poe.ninja prices, with 7-day trends, a heatmap and a watchlist.
-- **Search builder:** make stash and vendor searches for maps, gear, beasts, gems, currency and more, then save them in
-  folders. With your stash or a vendor open, **Paste in game** types a search straight into its search box.
+
+  ![The Market tab: currency prices in divine and chaos, 7-day change, trend lines and volume](source/docs/market.png)
+
+- **Search builder:** make stash and vendor searches for maps, gear, cluster jewels, Valdo maps, beasts, gems, currency
+  and more, then save them in folders. Pick an item type to see only the mods that can roll on it. With your stash or a
+  vendor open, **Paste in game** types a search straight into its search box.
+
+  ![The search builder: a map search that avoids reflect and no-regen, with Paste in game and Add to quick bar](source/docs/search-builder.png)
+
+- **Quick bar:** press Alt+R in game for a small bar of your searches, in groups. Click one to type it into your stash or
+  vendor search. Drag the bar where you want it, and click Edit to change it.
+
+  ![The quick bar: Maps, Vendors and Gear groups, with the Maps searches open](source/docs/quick-bar.png)
+
 - **Notes:** keep notes in folders, saved as ordinary Markdown files.
 - **Tools:** the trade site, wiki, Craft of Exile, PoEDB, poe.ninja and any sites you add. Each one keeps its place when
   you switch. An ad blocker covers every site except GGG's.
@@ -36,8 +49,9 @@ You can change these in Settings, along with how see-through Toolbelt is.
 | Alt+Q | Show or hide Toolbelt |
 | Ctrl+D while hovering over an item | Check its price |
 | F6 while hovering over an item | Open its wiki page |
+| Alt+R | Show or hide the quick bar |
 
-- Ctrl+D and F6 only work in Path of Exile 1. They copy the item, which replaces what's on your clipboard.
+- Ctrl+D, F6 and Alt+R only work in Path of Exile 1. They copy the item, which replaces what's on your clipboard.
 - **Awakened PoE Trade also uses Ctrl+D**, so close it or change one of the hotkeys.
 - If you run PoE as administrator, run Toolbelt as administrator too.
 

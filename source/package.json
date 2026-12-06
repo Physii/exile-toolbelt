@@ -18,6 +18,7 @@
     "trade-live": "node --check tests/trade-live.mjs && npm run build && esbuild src/shared/search.ts --bundle --format=esm --outfile=dist/test-search.mjs --log-level=warning && esbuild src/main/trade-api.ts --bundle --platform=node --format=esm --external:electron --outfile=dist/test-trade.mjs --log-level=warning && electron tests/trade-live.mjs",
     "shots": "node --check tests/panel-shots.mjs && npm run build && electron tests/panel-shots.mjs",
     "background": "npm run build && node tests/background.mjs",
+    "readme-shots": "node --check tools/readme-shots.mjs && npm run build && esbuild src/shared/search.ts --bundle --platform=node --format=cjs --outfile=dist/readme-search.cjs --log-level=warning && node tools/readme-shots.mjs",
     "background:exe": "node tests/background.mjs \"release/win-unpacked/Exile Toolbelt.exe\"",
     "click-away": "npm run build && node tests/click-away.mjs",
     "hotkeys": "npm run build && node tests/hotkeys.mjs",

@@ -91,5 +91,7 @@ Run every command below in this folder.
   `npm run shots`, which saves pictures of every tab except Price check. They're the only app tests that are safe to run while playing.
 - `npm run hotkeys` presses the real hotkeys over a stand-in PoE window. It uses the keyboard and mouse for about
   30 seconds and restores your clipboard (text, images or files) afterwards. Close PoE, Toolbelt and Awakened first.
+- `npm run readme-shots` retakes the pictures in `docs/` for the main README, from the real app with live prices and one
+  live trade search. It turns every hotkey off and presses no keys, but its windows show for a few seconds.
 
 This product isn't affiliated with or endorsed by Grinding Gear Games in any way.
