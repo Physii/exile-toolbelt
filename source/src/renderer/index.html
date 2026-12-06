@@ -158,7 +158,8 @@
         <label class="field">Show or hide the panel <input id="set-panel" spellcheck="false"></label>
         <label class="field">Price check the item under the cursor <input id="set-check" spellcheck="false"></label>
         <label class="field">Look up the item under the cursor on the wiki <input id="set-wiki" spellcheck="false"></label>
-        <p class="note">Close Awakened PoE Trade if it uses the same hotkeys. The two item hotkeys only work in PoE, and each press copies the item under your cursor. They can be F1 to F24, or Ctrl or Alt with a letter (not C) or number. The panel hotkey works in every app. Leave a hotkey blank to turn it off.</p>
+        <label class="field">Show or hide the quick bar of searches in PoE <input id="set-bar" spellcheck="false"></label>
+        <p class="note">Close Awakened PoE Trade if it uses the same hotkeys. The item and quick bar hotkeys only work in PoE, and each press of an item hotkey copies the item under your cursor. They can be F1 to F24, or Ctrl or Alt with a letter (not C) or number. The panel hotkey works in every app. Leave a hotkey blank to turn it off.</p>
         <button class="primary">Save settings</button>
         <p id="settings-note" class="note" role="status"></p>
         <h2>About</h2>
@@ -168,6 +169,7 @@
     <div id="tip" hidden></div>
   </div>
   <div id="popup" hidden></div>
+  <div id="bar" hidden></div>
   <script src="app.js"></script>
 </body>
 </html>

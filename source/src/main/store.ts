@@ -8,7 +8,7 @@ const DEFAULTS: Settings = {
   version: 7,
   league: '', // empty = current challenge league
   opacity: 1,
-  hotkeys: { panel: 'Alt+Q', check: 'Ctrl+D', wiki: 'F6' },
+  hotkeys: { panel: 'Alt+Q', check: 'Ctrl+D', wiki: 'F6', bar: 'Alt+R' },
   notes: '',
   regexes: [],
   links: [],
@@ -16,6 +16,7 @@ const DEFAULTS: Settings = {
   readListingsNote: false,
   updates: 'ask',
   hideOnClickAway: false,
+  barShown: false,
 };
 
 const file = () => path.join(app.getPath('userData'), 'settings.json');

@@ -64,6 +64,7 @@ const ICONS = {
   down: 'M3.5 6L8 10.5 12.5 6',
   reload: 'M13 8a5 5 0 1 1-1.6-3.7L13 5.8M13 2.5v3.3H9.7',
   star: 'M8 2l1.8 3.8 4.2.5-3.1 2.9.8 4.1L8 11.3l-3.7 2 .8-4.1L2 6.3l4.2-.5z',
+  grip: 'M6 3.5v0M10 3.5v0M6 8v0M10 8v0M6 12.5v0M10 12.5v0',
 };
 
 export function icon(name: keyof typeof ICONS): SVGElement {

@@ -183,7 +183,7 @@ try {
   await until(async () => (await inRegex()).includes('Beasts'), 'the search folders');
   assert.deepEqual((await panel('window.toolbelt.getSettings()')).settings.regexes, []);
   assert.equal(savedSearch('Old search.json').extra, '"six links"');
-  await until(() => panel(`document.querySelectorAll('#regex-saved li').length === 5 && [...document.querySelectorAll('#regex-saved li > button')].every((b) => b.innerText === 'Copy')`), 'the saved searches to be ready to copy');
+  await until(() => panel(`document.querySelectorAll('#regex-saved li').length === 5 && [...document.querySelectorAll('#regex-saved li')].every((li) => [...li.querySelectorAll(':scope > button')].map((b) => b.innerText).join() === 'Paste in game,Copy')`), 'the saved searches to be ready to paste and copy');
   console.log('ok: there are folders and examples, and a search from an older version is kept');
 
   await start('Maps');

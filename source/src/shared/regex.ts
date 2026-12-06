@@ -1,6 +1,6 @@
 // Builds search text for PoE's stash, vendor and other search boxes. Spaces mean AND, quotes group words, ! excludes
 // and | means OR. Since 3.29, search also reads advanced descriptions, so "35% increased" can be "35(31-35)% increased".
-import { asLine, cover, type Rules } from './regex-match.ts';
+import { asLine, cover, pieces as piecesOf, type Rules } from './regex-match.ts';
 
 export const MAX_SEARCH = 250;
 
@@ -19,6 +19,19 @@ export interface RegexOption {
   tiers?: [min: number, max: number][];
   /** The rest of this item's own text. */
   more?: string[];
+  /** The types of item it can be on (see RegexKind). Missing means every type. */
+  kinds?: string[];
+}
+/**
+ * A type of item in a pool, such as a cluster jewel's enchantment or a flask's kind. Choosing one leaves out the
+ * modifiers that can't be on it.
+ */
+export interface RegexKind {
+  id: string; label: string;
+  /** For grouping the list, such as "Large cluster jewels". */
+  group?: string;
+  /** A search term that finds this type and nothing else in the pool. Without one, the type only shortens the list. */
+  match?: string;
 }
 export interface RegexPool extends Rules {
   options: RegexOption[];
@@ -30,6 +43,7 @@ export interface RegexPool extends Rules {
   share?: boolean;
   /** The options are whole items, so one item can't be two of them. */
   names?: boolean;
+  kinds?: RegexKind[];
 }
 export interface RegexData { source: string; pools: Record<string, RegexPool> }
 
@@ -136,6 +150,34 @@ const MAP_TIERS: RegexFilter[] = [
   { id: 'tier-max', label: 'Highest tier', choices: TIERS, term: (v, all) => (all.tier ? '' : MAP_TIERS[0].term('1', { 'tier-max': v })) },
 ];
 
+// Cluster jewels: size, how many passives, and open affixes. A normal or magic item's name is its base type with its
+// prefix's name before it and its suffix's ("of ...") after it, so a name that starts with the base has no prefix and
+// one that ends with it has no suffix. Rare and unique names don't show their modifiers, so these only find normal
+// and magic jewels.
+const CLUSTER_SIZES: [value: string, label: string][] = [['large', 'Large'], ['medium', 'Medium'], ['small', 'Small']];
+const isSize = (value?: string) => CLUSTER_SIZES.some(([size]) => size === value);
+const OPEN: [value: string, label: string][] = [
+  ['prefix', 'Open prefix'], ['suffix', 'Open suffix'], ['both', 'Open prefix and suffix'], ['either', 'Open prefix or suffix'],
+];
+const CLUSTER: RegexFilter[] = [
+  {
+    // The open affix search has the size in it already.
+    id: 'size', label: 'Size', choices: CLUSTER_SIZES,
+    term: (v, all) => (!isSize(v) ? undefined : OPEN.some(([open]) => open === all.open) ? '' : quote(`${v} cluster`)),
+  },
+  choice('passives', 'Passive skills', [2, 3, 4, 5, 6, 8, 9, 10, 11, 12].map((n) => [String(n), String(n), quote(`adds ${n} passive`)])),
+  {
+    id: 'open', label: 'Open affix', choices: OPEN,
+    term: (v, all) => {
+      const size = isSize(all.size) ? `${all.size} ` : '';
+      const starts = `^\\s*${size || '(large|medium|small) '}cluster`;
+      const ends = `${size}cluster jewel\\s*$`;
+      const name = { prefix: starts, suffix: ends, both: `${starts} jewel\\s*$`, either: `${starts}|${ends}` }[v];
+      return name ? `${quote(name)} "rarity: (normal|magic)"` : undefined;
+    },
+  },
+];
+
 export interface RegexTarget {
   id: string; name: string;
   /** Where new searches go, and how the list of targets is grouped. */
@@ -145,6 +187,8 @@ export interface RegexTarget {
   /** poe.ninja lists with prices for these names. */
   prices?: string[];
   note?: string;
+  /** The start of the line the picks are on, as a pattern, such as "reward: .*" for a Valdo map's reward. */
+  line?: string;
 }
 
 const gear = (id: string, name: string, more: RegexFilter[] = []): RegexTarget =>
@@ -158,6 +202,12 @@ export const TARGETS: RegexTarget[] = [
     id: 'maps', name: 'Maps', folder: 'Maps', pool: 'maps', filters: [...MAP_TIERS, ...MAP_TOTALS, QUALITY, RARITY, CORRUPTED, IDENTIFIED],
     note: 'Unidentified maps hide their modifiers, so Avoid can\'t rule them out. Set Identified to Yes to leave them out.',
   },
+  {
+    id: 'valdo', name: 'Valdo maps', folder: 'Maps', pool: 'valdo', line: 'reward: .*',
+    filters: MAP_TOTALS.filter((f) => ['drops', 'pack', 'item-rarity'].includes(f.id)),
+    prices: ['UniqueWeapon', 'UniqueArmour', 'UniqueAccessory', 'UniqueFlask', 'UniqueJewel'],
+    note: 'Pick the uniques you want as the reward. Prices are for the normal unique, not the foil.',
+  },
   { id: 'idols', name: 'Idols', folder: 'Maps', pool: 'idols', filters: [...BASICS] },
   { id: 'charts', name: 'Charts', folder: 'Maps', pool: 'charts', filters: [...BASICS] },
   { id: 'vendor', name: 'Vendors and leveling', folder: 'Vendors', pool: 'gear', filters: [...SOCKETS, ...BASICS] },
@@ -167,7 +217,10 @@ export const TARGETS: RegexTarget[] = [
   gear('one-handed', 'One-handed weapons', SOCKETS), gear('two-handed', 'Two-handed weapons', SOCKETS),
   { id: 'jewels', name: 'Jewels', folder: 'Jewels', pool: 'jewels', filters: BASICS },
   { id: 'abyss-jewels', name: 'Abyss jewels', folder: 'Jewels', pool: 'abyss-jewels', filters: BASICS },
-  { id: 'cluster-jewels', name: 'Cluster jewels', folder: 'Jewels', pool: 'cluster-jewels', filters: BASICS },
+  {
+    id: 'cluster-jewels', name: 'Cluster jewels', folder: 'Jewels', pool: 'cluster-jewels', filters: [...CLUSTER, ...BASICS],
+    note: 'Choose a type to see only what can roll on it. Open affix finds normal and magic jewels, as a rare\'s name doesn\'t show its modifiers.',
+  },
   { id: 'flasks', name: 'Flasks', folder: 'Flasks', pool: 'flasks', filters: [QUALITY, ...BASICS] },
   { id: 'tinctures', name: 'Tinctures', folder: 'Flasks', pool: 'tinctures', filters: [QUALITY, ...BASICS] },
   { id: 'beasts', name: 'Beasts', folder: 'Beasts', pool: 'beasts', filters: [], prices: ['Beast'], note: NAMES_ONLY },
@@ -243,15 +296,27 @@ function termFor(option: RegexOption, min?: number): string {
   return `${before}${sign}(${atLeast(min, 4)})${RANGE}${after}`;
 }
 
-/** The terms for some picks. They may share text, but never match anything that isn't picked. */
-function termsFor(picked: [RegexOption, RegexPick][], pool: RegexPool, canShare: boolean): string[] {
-  const separate = picked.map(([option, pick]) => termFor(option, pick.min));
+/** Whether an option can be on the chosen type of item. */
+export const canBeOn = (option: RegexOption, kind?: RegexKind) => !kind || !option.kinds || option.kinds.includes(kind.id);
+
+/**
+ * The terms for some picks. They may share text, but never match anything that isn't picked. `within` is the type the
+ * search makes sure of: then only that type's modifiers need avoiding, so a shorter piece of text may do.
+ */
+function termsFor(picked: [RegexOption, RegexPick][], pool: RegexPool, canShare: boolean, within?: RegexKind): string[] {
+  const possible = pool.options.filter((o) => canBeOn(o, within));
+  const textOf = (list: RegexOption[]) => [...pool.noise, ...list.flatMap((o) => [o.key, ...(o.more ?? [])])].map(asLine).join('\n');
+  const shortest = (option: RegexOption) => {
+    if (!within) return option.match;
+    const avoid = textOf(possible.filter((o) => o !== option));
+    const piece = piecesOf(asLine(option.key), pool).find((p) => !avoid.includes(p));
+    return piece && piece.length < option.match.length ? piece : option.match;
+  };
+  const separate = picked.map(([option, pick]) => (pick.min ? termFor(option, pick.min) : shortest(option)));
   if (!canShare || !pool.share || picked.length < 2) return separate;
   const simple = picked.filter(([, pick]) => !pick.min).map(([option]) => option);
   const chosen = new Set(simple);
-  const avoid = [
-    ...pool.noise, ...pool.options.flatMap((o) => (chosen.has(o) ? [] : [o.key, ...(o.more ?? [])])),
-  ].map(asLine).join('\n');
+  const avoid = textOf(possible.filter((o) => !chosen.has(o)));
   const { pieces, missed } = cover(simple.map((o) => asLine(o.key)), avoid, pool);
   const shared = [
     ...pieces, ...simple.filter((o) => missed.includes(asLine(o.key))).map((o) => o.match),
@@ -275,12 +340,26 @@ export function buildRegex(state: RegexState, data?: RegexData): RegexResult {
     }
   }
   if (gone.length) problems.push(`These aren't in the game data any more, so they're not in the search: ${gone.join('; ')}`);
+  // The type of item, such as a cluster jewel's enchantment, leaves out what can't be on it.
+  const kindId = state.filters.kind;
+  const kind = kindId ? pool?.kinds?.find((k) => k.id === kindId) : undefined;
+  if (kindId && pool && !kind) problems.push('The chosen type isn\'t in the game data any more, so it\'s not in the search.');
+  const offType = picked.filter(([option]) => !canBeOn(option, kind));
+  if (offType.length) {
+    problems.push(`These can't be on ${kind!.label}, so they're not in the search: ${offType.map(([o]) => labelOf(o)).join('; ')}`);
+    picked.splice(0, picked.length, ...picked.filter(([option]) => canBeOn(option, kind)));
+  }
+  const within = kind?.match ? kind : undefined;
 
   const wanted = picked.filter(([, p]) => !p.avoid);
   const avoided = picked.filter(([, p]) => p.avoid);
   const isAny = !!pool?.names || state.need === 'any';
   const fixed: string[] = [];
-  if (pool && avoided.length) fixed.push(quote(`!${termsFor(avoided, pool, true).join('|')}`));
+  // Some targets keep their picks on one line, such as a Valdo map's reward: there the line's start isn't the pick's.
+  const onLine = (terms: string[]) => (target.line
+    ? `${target.line}(${terms.map((t) => t.replace(/^\^/, '')).join('|')})` : terms.join('|'));
+  if (within) fixed.push(within.match!);
+  if (pool && avoided.length) fixed.push(quote(`!${onLine(termsFor(avoided, pool, true, within))}`));
   for (const filter of target.filters) {
     const value = state.filters[filter.id]?.trim();
     if (!value) continue;
@@ -290,16 +369,16 @@ export function buildRegex(state: RegexState, data?: RegexData): RegexResult {
   }
   if (state.extra.trim()) fixed.push(state.extra.trim());
 
-  const wants = pool && wanted.length ? termsFor(wanted, pool, isAny) : [];
+  const wants = pool && wanted.length ? termsFor(wanted, pool, isAny, within) : [];
   if (!isAny) {
-    const search = [...wants.map(quote), ...fixed].join(' ');
+    const search = [...wants.map((w) => quote(onLine([w]))), ...fixed].join(' ');
     if (search.length > MAX_SEARCH) problems.push(`This is ${search.length - MAX_SEARCH} characters too long for PoE. Remove something.`);
     return { searches: search ? [search] : [], problems };
   }
 
   // If one search is too long, share out the wanted terms. Everything else has to be in each of them.
   const searches: string[] = [];
-  const build = (terms: string[]) => [...(terms.length ? [quote(terms.join('|'))] : []), ...fixed].join(' ');
+  const build = (terms: string[]) => [...(terms.length ? [quote(onLine(terms))] : []), ...fixed].join(' ');
   let group: string[] = [];
   for (const term of wants) {
     if (group.length && build([...group, term]).length > MAX_SEARCH) {

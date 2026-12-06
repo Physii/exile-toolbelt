@@ -68,10 +68,22 @@ const KEYS = {
 } as const;
 type Key = keyof typeof KEYS;
 
-function sendCopy(): boolean {
-  // Alt goes down before Ctrl, or PoE pins the item's tooltip (see copyKeys).
-  return sendKeys(copyKeys({ ctrl: isKeyDown(VK_CONTROL), alt: isKeyDown(VK_ALT) }));
+/**
+ * Sends keys one at a time with a short gap, and releases a little later. PoE can miss a release sent in the same
+ * moment as the presses, and then acts as if the key were still held: a held Alt leaves the item's tooltip stuck on
+ * screen. Other trade tools found and fixed the same thing.
+ */
+async function sendSlowly(steps: readonly (readonly [Key, boolean])[]): Promise<boolean> {
+  for (const [i, step] of steps.entries()) {
+    if (!sendKeys([step])) return false;
+    const next = steps[i + 1];
+    if (next) await sleep(next[1] ? 25 : 12);
+  }
+  return true;
 }
+
+/** Alt goes down before Ctrl, or PoE pins the item's tooltip (see copyKeys). */
+const sendCopy = () => sendSlowly(copyKeys({ ctrl: isKeyDown(VK_CONTROL), alt: isKeyDown(VK_ALT) }));
 
 /** Presses and releases keys in this order: [key, released]. */
 function sendKeys(steps: readonly (readonly [Key, boolean])[]): boolean {
@@ -100,7 +112,7 @@ export async function pasteInSearch(): Promise<boolean> {
   for (let i = 0; i < 25 && held(); i++) await sleep(20);
   if (held()) return false;
   for (const keys of [ctrlWith('f'), ctrlWith('v'), [['enter', false], ['enter', true]] as const]) {
-    if (!isGameFocused() || !sendKeys(keys)) return false;
+    if (!isGameFocused() || !(await sendSlowly(keys))) return false;
     await sleep(40); // PoE reads each one before the next
   }
   return true;
@@ -113,7 +125,7 @@ export async function pasteInSearch(): Promise<boolean> {
 export async function copyHoveredItem(): Promise<boolean> {
   if (!isGameFocused() || [VK_SHIFT, VK_LWIN, VK_RWIN].some(isKeyDown)) return false;
   const before = GetClipboardSequenceNumber();
-  if (!sendCopy()) return false;
+  if (!(await sendCopy())) return false;
   const deadline = Date.now() + 600;
   while (Date.now() < deadline) {
     await sleep(15);

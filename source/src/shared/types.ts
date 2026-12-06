@@ -81,7 +81,9 @@ export interface CheckResult {
   message?: string;
 }
 
-export interface Hotkeys { panel: string; check: string; wiki: string }
+export interface Hotkeys { panel: string; check: string; wiki: string; bar: string }
+export interface QuickSearch { name: string; text: string }
+export interface QuickGroup { name: string; searches: QuickSearch[] }
 export interface NamedText { name: string; text: string }
 export interface Watched { type: string; name: string; detail?: string }
 export interface Rect { x: number; y: number; width: number; height: number }
@@ -100,9 +102,13 @@ export interface Settings {
   /** The user has read the note about where live listings come from. */
   readListingsNote: boolean;
   bounds?: Rect;
+  /** The quick bar's groups (undefined until it's first set up), whether it's turned on, and where it was dragged to. */
+  quickBar?: QuickGroup[];
+  barShown: boolean;
+  barPosition?: { x: number; y: number };
 }
 
-export type SettingsPatch = Partial<Omit<Settings, 'bounds' | 'version'>>;
+export type SettingsPatch = Partial<Omit<Settings, 'bounds' | 'version' | 'barShown' | 'barPosition'>>;
 export interface UpdateState {
   status: 'idle' | 'checking' | 'current' | 'available' | 'downloading' | 'ready' | 'error' | 'dev';
   /** This version, and the newest one on GitHub when there is one. */
@@ -193,6 +199,10 @@ export interface Api {
   installUpdate(): Promise<void>;
   onUpdate(cb: (s: UpdateState) => void): void;
   hide(): Promise<void>;
+  /** The quick bar's size, so its window can fit it. */
+  barSize(width: number, height: number): Promise<void>;
+  /** Saved settings, whenever they change. */
+  onSettings(cb: (s: SettingsState) => void): void;
   onTools(cb: (s: ToolsState) => void): void;
   onShowTab(cb: (tab: string) => void): void;
   onCheck(cb: (r: CheckResult) => void): void;

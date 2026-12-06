@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { test } from 'node:test';
 import {
-  atLeast, between, buildRegex, EXAMPLES, labelOf, MAX_SEARCH, newState, readState, saveState, TARGETS, wouldMatch,
+  atLeast, between, buildRegex, canBeOn, EXAMPLES, labelOf, MAX_SEARCH, newState, readState, saveState, TARGETS, wouldMatch,
   type RegexData, type RegexOption, type RegexState,
 } from '../src/shared/regex.ts';
 
@@ -203,4 +203,84 @@ test('the examples work', () => {
     const { searches, problems } = buildRegex(state, data);
     assert.deepEqual([searches.length, problems], [1, []], file);
   }
+});
+
+test('choosing a cluster jewel\'s type lists only what can roll on it, and makes the search shorter', () => {
+  const pool = data.pools['cluster-jewels'];
+  const chaos = pool.kinds!.find((k) => k.label === 'Chaos Damage' && k.group === 'Large cluster jewels')!;
+  const notables = pool.options.filter((o) => o.section === 'Notables' && canBeOn(o, chaos)).map((o) => labelOf(o).replace(/^# Added Passive Skill is /, ''));
+  assert.deepEqual(notables.sort(), ['Dark Ideation', 'Grim Oath', 'Overwhelming Malice', 'Touch of Cruelty', 'Unholy Grace',
+    'Unspeakable Gifts', 'Unwaveringly Evil', 'Wicked Pall']);
+  // Every type has a search term that's on its own enchantment and nothing else in the pool.
+  for (const kind of pool.kinds!) assert.ok(kind.match, kind.label);
+
+  const picks = Object.fromEntries(pool.options.filter((o) => o.section === 'Notables' && canBeOn(o, chaos)).map((o) => [o.key, {}]));
+  const without = one('cluster-jewels', { picks });
+  const within = one('cluster-jewels', { picks, filters: { kind: chaos.id } });
+  assert.ok(within.endsWith(` ${chaos.match}`), within);
+  const wants = within.slice(0, -chaos.match!.length - 1);
+  assert.ok(wants.length <= without.length, `${wants} vs ${without}`);
+  // The terms still only match the picks, among everything that can be on this type.
+  const others = pool.options.filter((o) => canBeOn(o, chaos) && !picks[o.key]).map((o) => o.key.replace(/#/g, '1'));
+  for (const line of others) assert.ok(!wouldMatch(wants, line), `${wants} matches ${line}`);
+  for (const key of Object.keys(picks)) assert.ok(wouldMatch(wants, key.replace(/#/g, '1')), key);
+
+  const strike = pool.options.find((o) => o.key === '# Added Passive Skill is Strike Leader')!;
+  assert.ok(!canBeOn(strike, chaos));
+  const off = build('cluster-jewels', { picks: { [strike.key]: {} }, filters: { kind: chaos.id } });
+  assert.match(off.problems[0], /can't be on Chaos Damage, .*Strike Leader/);
+});
+
+test('other items have types too', () => {
+  const types = (pool: string) => data.pools[pool].kinds!.map((k) => k.label);
+  assert.deepEqual(types('flasks'), ['Life Flasks', 'Mana Flasks', 'Hybrid Flasks', 'Utility Flasks']);
+  assert.deepEqual(types('jewels'), ['Crimson Jewel', 'Viridian Jewel', 'Cobalt Jewel', 'Prismatic Jewel']);
+  assert.deepEqual(types('abyss-jewels'), ['Murderous Eye', 'Searching Eye', 'Hypnotic Eye', 'Ghastly Eye']);
+  assert.ok(types('body').includes('Evasion and Energy Shield'));
+  assert.ok(types('one-handed').includes('Claws'));
+  // Armour types can't be told apart from the item's text, so they only shorten the list.
+  assert.ok(data.pools.body.kinds!.every((k) => !k.match));
+  const life = data.pools.flasks.kinds!.find((k) => k.label === 'Life Flasks')!;
+  assert.equal(life.match, '"class: life flasks"');
+  const kind = (id: string) => data.pools.body.kinds!.find((k) => k.id === id)!;
+  const es = data.pools.body.options.find((o) => o.key === '#% increased Energy Shield')!;
+  assert.deepEqual([canBeOn(es, kind('dex_armour')), canBeOn(es, kind('int_armour')), canBeOn(es)], [false, true, true]);
+});
+
+test('cluster jewels can be searched by size, passives and open affixes', () => {
+  const item = (rarity: string, name: string) => `Item Class: Jewels\nRarity: ${rarity}\n${name}\n--------\nItem Level: 84\n--------\nAdds 8 Passive Skills (enchant)`;
+  const both = item('Magic', 'Large Cluster Jewel');
+  const noSuffix = item('Magic', 'Sharpshooter\'s Large Cluster Jewel');
+  const noPrefix = item('Magic', 'Large Cluster Jewel of Fiery Vengeance');
+  const full = item('Magic', 'Sharpshooter\'s Large Cluster Jewel of Fiery Vengeance');
+  const rare = item('Rare', 'Dread Core\nLarge Cluster Jewel');
+  const search = (open: string, size = '') => one('cluster-jewels', { filters: { open, ...(size && { size }) } });
+  const hits = (s: string) => [both, noSuffix, noPrefix, full, rare].map((t) => wouldMatch(s, t));
+  assert.deepEqual(hits(search('prefix')), [true, false, true, false, false]);
+  assert.deepEqual(hits(search('suffix')), [true, true, false, false, false]);
+  assert.deepEqual(hits(search('both')), [true, false, false, false, false]);
+  assert.deepEqual(hits(search('either')), [true, true, true, false, false]);
+  assert.deepEqual(hits(search('prefix', 'medium')), [false, false, false, false, false]);
+  assert.deepEqual(hits(search('suffix', 'large')), [true, true, false, false, false]);
+  assert.doesNotMatch(search('suffix', 'large'), /" "large cluster"/);
+  assert.deepEqual(hits(one('cluster-jewels', { filters: { size: 'large', passives: '8' } })), [true, true, true, true, true]);
+  assert.deepEqual(hits(one('cluster-jewels', { filters: { passives: '9' } })), [false, false, false, false, false]);
+});
+
+test('Valdo maps are searched by their reward, on the reward line only', () => {
+  const map = (reward: string, mods: string[] = []) => ['Item Class: Maps', 'Rarity: Unique', 'Echoing Keep', 'Valdo Map', '--------',
+    'Map Area: Colosseum', `Reward: Foil ${reward}`, 'Atlas Drops: +54%', 'Item Rarity: +68%', '--------', ...mods].join('\n');
+  const want = (...names: string[]) => one('valdo', { picks: Object.fromEntries(names.map((n) => [`Foil ${n}`, {}])) });
+  const search = want('Mageblood', 'Headhunter', 'Death\'s Harp');
+  assert.match(search, /^"reward: \.\*\(/);
+  for (const n of ['Mageblood', 'Headhunter', 'Death\'s Harp']) assert.ok(wouldMatch(search, map(n)), n);
+  for (const n of ['Ventor\'s Gamble', 'Acton\'s Nightmare', 'Kaom\'s Heart']) assert.ok(!wouldMatch(search, map(n)), n);
+  // A modifier that mentions a picked unique's words doesn't count: only the reward line does.
+  assert.ok(!wouldMatch(want('Headhunter'), map('Kaom\'s Heart', ['Area contains a Headhunter of the Mageblood'])));
+  // Every unique can be told apart from the others.
+  const pool = data.pools.valdo;
+  assert.ok(pool.options.length > 1000);
+  assert.deepEqual(pool.left, []);
+  assert.ok(wouldMatch(one('valdo', { picks: { 'Foil Mageblood': {} }, filters: { drops: '50' } }), map('Mageblood')));
+  assert.ok(!wouldMatch(one('valdo', { picks: { 'Foil Mageblood': {} }, filters: { drops: '60' } }), map('Mageblood')));
 });

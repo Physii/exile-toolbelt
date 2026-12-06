@@ -37,6 +37,8 @@ const api: Api = {
   installUpdate: () => ipcRenderer.invoke('install-update'),
   onUpdate: on('update'),
   hide: () => ipcRenderer.invoke('hide'),
+  barSize: (width, height) => ipcRenderer.invoke('bar-size', width, height),
+  onSettings: on('settings'),
   onTools: on('tools-state'),
   onShowTab: on('show-tab'),
   onCheck: on('check'),

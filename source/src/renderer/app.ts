@@ -6,6 +6,7 @@ import type {
 } from '../shared/types.ts';
 import { $, api, drawIcons, el, errorText, format, icon, note, priceText } from './dom.ts';
 import { setupNotes } from './notes.ts';
+import { setupBar } from './bar.ts';
 import { setupRegex } from './regex.ts';
 
 const changeText = (n?: number) => (n == null ? '' : `${n > 0 ? '+' : ''}${n.toFixed(Math.abs(n) < 10 ? 1 : 0)}%`);
@@ -838,6 +839,7 @@ function setupSettings() {
   value('set-panel').value = settings.hotkeys.panel;
   value('set-check').value = settings.hotkeys.check;
   value('set-wiki').value = settings.hotkeys.wiki;
+  value('set-bar').value = settings.hotkeys.bar;
   value('set-hide-away').checked = settings.hideOnClickAway;
   $('set-hide-away').addEventListener('change', () => {
     save({ hideOnClickAway: value('set-hide-away').checked }).catch((err) => note('settings-note', errorText(err), true));
@@ -857,7 +859,10 @@ function setupSettings() {
       await save({
         league: value('set-league').value.trim(),
         opacity: Number(value('set-opacity').value) / 100,
-        hotkeys: { panel: value('set-panel').value.trim(), check: value('set-check').value.trim(), wiki: value('set-wiki').value.trim() },
+        hotkeys: {
+          panel: value('set-panel').value.trim(), check: value('set-check').value.trim(),
+          wiki: value('set-wiki').value.trim(), bar: value('set-bar').value.trim(),
+        },
       });
       note('settings-note', 'Settings saved.');
       showHotkeys();
@@ -873,6 +878,10 @@ function setupSettings() {
 
 async function start() {
   drawIcons();
+  if (location.hash === '#bar') {
+    await setupBar();
+    return;
+  }
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') void api.hide(); });
   if (location.hash === '#check') {
     setupPopup();

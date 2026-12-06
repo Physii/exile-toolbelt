@@ -11,6 +11,7 @@ import { itemKeyCode } from '../shared/hotkey.ts';
 import { parseItem, TRADE, wikiUrl } from '../shared/item.ts';
 import { searchBuilder, searchUrl } from '../shared/search.ts';
 import { EXAMPLES, FOLDERS, MAX_SEARCH, newState, saveState } from '../shared/regex.ts';
+import { cleanBar, starterBar } from '../shared/quick-bar.ts';
 import { isWebUrl } from '../shared/tools.ts';
 import type {
   CheckResult, LibraryKind, ListingsRequest, Rect, SearchForm, SettingsPatch, SettingsState, ToolAction,
@@ -29,6 +30,7 @@ const asset = (name: string) => path.join(__dirname, name);
 
 let panel: BrowserWindow;
 let popup: BrowserWindow;
+let bar: BrowserWindow;
 let tools: ReturnType<typeof createTools>;
 let updates: ReturnType<typeof createUpdates>;
 let tray: Tray | undefined;
@@ -154,6 +156,65 @@ function closePopup(backToGame = true) {
   popup.hide();
 }
 
+// ---- Quick bar (Alt+R in game) ----
+
+let barSize = { width: 320, height: 40 };
+
+/** Where the bar goes: where it was dragged to, or at the top of the game, just right of the stash. */
+function placeBar() {
+  const physical = gameBounds();
+  const game = physical ? screen.screenToDipRect(null, physical) : screen.getPrimaryDisplay().workArea;
+  const start = settings.barPosition ?? { x: game.x + Math.round(game.height * 0.64), y: game.y + Math.round(game.height * 0.08) };
+  const area = screen.getDisplayNearestPoint(start).workArea;
+  const width = Math.min(barSize.width, area.width);
+  const height = Math.min(barSize.height, area.height);
+  bar.setBounds({
+    x: Math.max(area.x, Math.min(start.x, area.x + area.width - width)),
+    y: Math.max(area.y, Math.min(start.y, area.y + area.height - height)),
+    width, height,
+  });
+}
+
+/** Shown only while it's turned on and PoE (or the bar) is in front, so it never sits over other apps. */
+function updateBar() {
+  const show = settings.barShown && (isGameFocused() || bar.isFocused());
+  if (show === bar.isVisible()) return;
+  if (!show) {
+    bar.hide();
+    return;
+  }
+  placeBar();
+  bar.showInactive(); // the game keeps keyboard focus
+}
+
+function toggleBar() {
+  settings = { ...settings, barShown: !settings.barShown };
+  saveSettings(settings);
+  if (!settings.barShown && bar.isFocused()) void focusGame();
+  updateBar();
+}
+
+function createBar() {
+  bar = appWindow({ width: barSize.width, height: barSize.height, resizable: false, minimizable: false }, 'bar');
+  bar.on('moved', () => { // only when the user drags it
+    const { x, y } = bar.getBounds();
+    settings = { ...settings, barPosition: { x, y } };
+    saveSettings(settings);
+  });
+  bar.on('blur', () => setTimeout(updateBar, 100)); // clicking another app hides it straight away
+}
+
+/** First run: start with the example searches, so there's something to click. */
+function setUpBar() {
+  if (settings.quickBar) return;
+  try {
+    settings = { ...settings, quickBar: starterBar(JSON.parse(fs.readFileSync(asset('regex-data.json'), 'utf8'))) };
+    saveSettings(settings);
+  } catch (err) {
+    console.error(err);
+  }
+}
+
 // ---- Hotkeys ----
 
 const NO_ITEM: CheckResult = {
@@ -163,6 +224,8 @@ let copying = false;
 const heldKeys = new Set<number>();
 /** Playing, or using the price panel over the game. */
 const inGame = () => isGameFocused() || (popupOpen && popup.isFocused());
+/** When the in-game hotkeys are on: playing, or using the price panel or the quick bar. */
+const hotkeysOn = () => inGame() || bar.isFocused();
 
 /** One key press, one copy: Windows repeats a held hotkey, so ignore it until the key is released. */
 function oncePerPress(vk: number, action: () => Promise<void>) {
@@ -239,6 +302,18 @@ async function wikiLookup() {
 }
 
 const itemActions = { check: priceCheck, wiki: wikiLookup };
+
+/** Alt+R: once per press, as Windows repeats a held hotkey. */
+function barKey(vk: number) {
+  if (heldKeys.has(vk)) return;
+  heldKeys.add(vk);
+  const timer = setInterval(() => {
+    if (isKeyDown(vk)) return;
+    clearInterval(timer);
+    heldKeys.delete(vk);
+  }, 15);
+  if (hotkeysOn()) toggleBar();
+}
 let activeItemKeys: string[] = [];
 let gameFocused = false;
 
@@ -250,17 +325,18 @@ function tryRegister(accelerator: string, action: () => void): boolean {
   }
 }
 
-/** Item hotkeys exist only while PoE is focused, so Ctrl+D still works normally everywhere else. */
+/** Item hotkeys and the quick bar's exist only while PoE is focused, so Ctrl+D still works normally everywhere else. */
 function setItemHotkeys(on: boolean): string[] {
   for (const key of activeItemKeys) globalShortcut.unregister(key);
   activeItemKeys = [];
   const failed: string[] = [];
   if (!on) return failed;
-  for (const name of ['check', 'wiki'] as const) {
+  for (const name of ['check', 'wiki', 'bar'] as const) {
     const accelerator = settings.hotkeys[name];
     if (!accelerator) continue; // left blank = turned off
     const vk = itemKeyCode(accelerator);
-    if (vk !== undefined && tryRegister(accelerator, () => oncePerPress(vk, itemActions[name]))) {
+    const action = () => (name === 'bar' ? barKey(vk!) : oncePerPress(vk!, itemActions[name]));
+    if (vk !== undefined && tryRegister(accelerator, action)) {
       activeItemKeys.push(accelerator);
     } else {
       failed.push(accelerator);
@@ -270,7 +346,8 @@ function setItemHotkeys(on: boolean): string[] {
 }
 
 function watchGameFocus() {
-  const focused = inGame();
+  updateBar();
+  const focused = hotkeysOn();
   if (focused === gameFocused) return;
   gameFocused = focused;
   const failed = setItemHotkeys(focused);
@@ -291,7 +368,7 @@ function registerHotkeys() {
   const panelKey = settings.hotkeys.panel;
   failedHotkeys = panelKey && !tryRegister(panelKey, togglePanel) ? [panelKey] : [];
   failedHotkeys.push(...setItemHotkeys(true)); // try them now so Settings can report any that don't work
-  gameFocused = inGame();
+  gameFocused = hotkeysOn();
   if (!gameFocused) setItemHotkeys(false);
 }
 
@@ -302,7 +379,7 @@ const state = (): SettingsState => ({ settings, failedHotkeys });
 function registerIpc() {
   const handle = (channel: string, fn: (e: Electron.IpcMainInvokeEvent, ...args: any[]) => unknown) => {
     ipcMain.handle(channel, (e, ...args) => {
-      if (e.sender !== panel.webContents && e.sender !== popup.webContents) throw new Error('Not allowed');
+      if (![panel, popup, bar].some((win) => e.sender === win.webContents)) throw new Error('Not allowed');
       return fn(e, ...args);
     });
   };
@@ -323,33 +400,36 @@ function registerIpc() {
   });
   handle('get-settings', state);
   handle('save-settings', (_e, patch: SettingsPatch) => {
-    for (const key of [patch.hotkeys?.check, patch.hotkeys?.wiki]) {
+    for (const key of [patch.hotkeys?.check, patch.hotkeys?.wiki, patch.hotkeys?.bar]) {
       if (key && itemKeyCode(key) === undefined) {
-        throw new Error(`${key} can't be an item hotkey. Use F1 to F24, or Ctrl or Alt with a letter (not C) or number.`);
+        throw new Error(`${key} can't be an in-game hotkey. Use F1 to F24, or Ctrl or Alt with a letter (not C) or number.`);
       }
     }
+    if (patch.quickBar !== undefined) patch = { ...patch, quickBar: cleanBar(patch.quickBar) };
     if (patch.updates !== undefined && patch.updates !== 'auto') patch = { ...patch, updates: 'ask' };
     if (patch.hideOnClickAway !== undefined) patch = { ...patch, hideOnClickAway: patch.hideOnClickAway === true };
     if (patch.opacity !== undefined) patch = { ...patch, opacity: Math.min(1, Math.max(0.4, patch.opacity)) };
     const next = { ...settings, ...patch };
     saveSettings(next);
     settings = next;
-    if (patch.opacity !== undefined) for (const win of [panel, popup]) win.setOpacity(settings.opacity);
+    if (patch.opacity !== undefined) for (const win of [panel, popup, bar]) win.setOpacity(settings.opacity);
     if (patch.hotkeys) registerHotkeys();
+    for (const win of [panel, bar]) win.webContents.send('settings', state());
     return state();
   });
   handle('copy', (_e, text: string) => clipboard.writeText(text));
-  handle('paste-search', async (_e, text: string) => {
+  handle('paste-search', async (e, text: string) => {
     text = String(text);
-    if (!text || text.length > MAX_SEARCH || /[\r\n]/.test(text)) throw new Error(`A search has to be one line of ${MAX_SEARCH} characters or fewer.`);
+    if (!text.trim() || text.length > MAX_SEARCH || /[\r\n]/.test(text)) throw new Error(`A search has to be one line of ${MAX_SEARCH} characters or fewer.`);
+    const fromBar = e.sender === bar.webContents;
     const before = await clipboard.readText();
     clipboard.writeText(text);
-    hideWindow(panel);
+    if (!fromBar) hideWindow(panel); // the quick bar stays where it is
     const pasted = await pasteInSearch();
     // Put back what was on the clipboard, unless something else has been copied since.
     setTimeout(async () => { if (before && (await clipboard.readText()) === text) clipboard.writeText(before); }, 500);
     if (!pasted) {
-      showPanel();
+      if (!fromBar) showPanel();
       throw new Error('Couldn\'t reach Path of Exile. Have it open with your stash or a vendor showing, then try again. The search is on the clipboard too.');
     }
   });
@@ -373,6 +453,11 @@ function registerIpc() {
   });
   handle('popup-size', (e, height: number | null) => {
     if (e.sender === popup.webContents) placePopup(height);
+  });
+  handle('bar-size', (e, width: number, height: number) => {
+    if (e.sender !== bar.webContents || !(width > 0 && height > 0)) return;
+    barSize = { width: Math.ceil(Math.min(width, 900)), height: Math.ceil(Math.min(height, 900)) };
+    if (bar.isVisible()) placeBar();
   });
   handle('search-listings', (_e, request: ListingsRequest) => searchListings(request));
   handle('more-listings', (_e, id: string) => moreListings(id));
@@ -423,6 +508,7 @@ function registerIpc() {
   handle('install-update', () => updates.install());
   handle('hide', (e) => {
     if (e.sender === popup.webContents) closePopup();
+    else if (e.sender === bar.webContents) toggleBar();
     else hideWindow(panel);
   });
 }
@@ -445,6 +531,8 @@ if (!app.requestSingleInstanceLock()) {
       return league ? `${TRADE}/search/${encodeURIComponent(league)}` : TRADE;
     });
     popup = appWindow({ width: POPUP_WIDTH, height: 200, resizable: false }, 'check');
+    setUpBar();
+    createBar();
     updates = createUpdates({
       mode: () => settings.updates,
       send: (state) => { if (!panel.isDestroyed()) panel.webContents.send('update', state); },
@@ -458,6 +546,7 @@ if (!app.requestSingleInstanceLock()) {
     tray.setToolTip(settings.hotkeys.panel ? `Exile Toolbelt (${settings.hotkeys.panel})` : 'Exile Toolbelt');
     tray.setContextMenu(Menu.buildFromTemplate([
       { label: 'Show or hide', click: togglePanel },
+      { label: 'Turn the quick bar on or off', click: toggleBar },
       { label: 'Settings', click: () => showPanel('settings') },
       { type: 'separator' },
       { label: 'Quit', click: () => app.quit() },
