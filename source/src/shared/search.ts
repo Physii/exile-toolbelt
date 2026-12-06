@@ -240,6 +240,10 @@ export function searchBuilder(data: TradeData) {
       }
       if (item.links >= 5) chips.unshift(chip(`${item.links} links`, ['socket_filters', 'links'], { min: item.links }));
       if (tier) chips.unshift(chip(`Tier ${tier}`, ['map_filters', 'map_tier'], { min: tier, max: tier }));
+      // A Valdo map is priced mostly by the unique it gives, written "Reward: Foil Death's Harp".
+      // The trade site wants the unique's own name, without "Foil".
+      const reward = isMap ? lines.find((l) => l.startsWith('Reward: '))?.slice(8).replace(/^Foil /, '') : undefined;
+      if (reward) chips.push(chip(`Reward: ${reward}`, ['map_filters', 'map_completion_reward'], { option: reward }));
       chips.push(chip(item.corrupted ? 'Corrupted' : 'Not corrupted', ['misc_filters', 'corrupted'],
         { option: String(item.corrupted) }));
       if (!item.identified) chips.push(chip('Unidentified', ['misc_filters', 'identified'], { option: 'false' }));

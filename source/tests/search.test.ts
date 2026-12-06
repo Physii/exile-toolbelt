@@ -257,6 +257,23 @@ test('maps can be searched by what they drop', () => {
   assert.ok(base.filters.some((f) => f.label === 'Atlas Drops: 78%' && !f.on));
 });
 
+test('Valdo maps are searched by the unique they reward', () => {
+  // Physii's Ageless Core, December 2026. The trade site wants the unique's name without "Foil".
+  const map = build(text('Item Class: Maps', 'Rarity: Rare', 'Ageless Core', 'Valdo Map', '--------',
+    'Map Area: Colosseum', 'Reward: Foil Ashes of the Stars', 'Atlas Drops: +92% (augmented)', 'Item Rarity: +36% (augmented)',
+    'Monster Pack Size: +18% (augmented)', '--------', 'Item Level: 100', '--------', 'Monster Level: 83', '--------',
+    'Rare Monsters have Physical Thorns reflecting 4000 Physical Damage'))!;
+  assert.ok(map.presets.length);
+  for (const preset of map.presets) {
+    const reward = preset.filters.find((f) => f.label === 'Reward: Ashes of the Stars');
+    assert.ok(reward?.on && reward.chip, preset.name);
+    assert.deepEqual(query(preset).filters.map_filters.filters.map_completion_reward, { option: 'Ashes of the Stars' });
+  }
+  // Other maps have no reward.
+  const plain = build(text('Item Class: Maps', 'Rarity: Rare', 'Warped Liturgy', 'Map (Tier 16)', '--------', 'Item Level: 85'))!;
+  assert.ok(plain.presets.every((p) => !p.filters.some((f) => f.label.startsWith('Reward'))));
+});
+
 test('plain maps are searched as the trade site calls them', () => {
   // Since Covens, ordinary maps are all one base, which the trade site only finds with its discriminator.
   const map = build(text('Item Class: Maps', 'Rarity: Rare', 'Warped Liturgy', 'Map (Tier 16)', '--------',
