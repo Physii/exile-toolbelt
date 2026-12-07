@@ -14,6 +14,12 @@ sites without leaving the game.
 Toolbelt checks GitHub for updates. Settings shows **Up to Date!**, or offers the new version. You can also have it
 download updates and install them when Toolbelt closes. Your settings, notes and saved searches are kept.
 
+## Help, updates and ideas
+
+Join the **[Physii Palace Discord](https://discord.gg/AgBvKeVnZm)**. New versions are posted in `#📦・toolbelt-updates`,
+and bugs, questions and ideas go in `#🐛・toolbelt-help`. You can also
+[open an issue](https://github.com/Physii/exile-toolbelt/issues). Settings has buttons for both.
+
 ## What it does
 
 - **Price check:** hover over an item and press Ctrl+D. Choose which mods matter, starting from the exact numbers on

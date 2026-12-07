@@ -1,3 +1,4 @@
+import { DISCORD, ISSUES } from '../shared/config.ts';
 import { wikiSearch } from '../shared/item.ts';
 import { searchQuery, searchUrl } from '../shared/search.ts';
 import { customId, isWebUrl, TOOLS } from '../shared/tools.ts';
@@ -808,6 +809,8 @@ function setupUpdates() {
     call().then(showUpdate, (err) => note('settings-note', errorText(err), true));
   };
   $('update-check').addEventListener('click', () => run(api.checkUpdate));
+  $('open-discord').addEventListener('click', () => void api.openExternal(DISCORD));
+  $('open-issues').addEventListener('click', () => void api.openExternal(ISSUES));
   $('update-action').addEventListener('click', () => {
     const status = $('update-box').classList;
     if (status.contains('ready')) void api.installUpdate();
